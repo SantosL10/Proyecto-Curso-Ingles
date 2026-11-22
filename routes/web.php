@@ -2,12 +2,11 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\NivelController;
 use App\Http\Controllers\GrupoController;
-use App\Http\Controllers\UsuarioController;
 use App\Http\Controllers\HorarioController;
+use App\Http\Controllers\NivelController;
 use App\Http\Controllers\PeriodoController;
-
+use App\Http\Controllers\UsuarioController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -15,45 +14,41 @@ Route::get('/', function () {
 
 // Autenticacion
 Route::post('/login', [AuthController::class, 'login'])->name('login');
-
 Route::get('/sesion', [AuthController::class, 'sesion'])->name('sesion');
-// Consulta: lista de niveles
 
 Route::middleware(['auth', 'activo'])->group(function () {
-    // Salir
+    // Salir (todos los roles)
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-    // Consulta: lista de usuarios.
-    Route::get('/usuarios', [UsuarioController::class, 'index'])->name('usuarios.index');
-    // Guardar usuario nuevo
-    Route::post('/usuarios', [UsuarioController::class, 'store'])->name('usuarios.store');
-    // Edita usuario
-    Route::put('/usuarios/{usuario}', [UsuarioController::class, 'update'])->name('usuarios.update');
+    // Consultas: admin y consulta
+    Route::middleware('rol:admin,consulta')->group(function () {
+        Route::get('/usuarios', [UsuarioController::class, 'index'])->name('usuarios.index');
+        Route::get('/niveles', [NivelController::class, 'index'])->name('niveles.index');
+        Route::get('/horarios', [HorarioController::class, 'index'])->name('horarios.index');
+        Route::get('/periodos', [PeriodoController::class, 'index'])->name('periodos.index');
+        Route::get('/grupos', [GrupoController::class, 'index'])->name('grupos.index');
+        Route::get('/docentes', [GrupoController::class, 'docentes'])->name('docentes.index');
+    });
 
-    // Desactiva usuario
-    Route::patch('/usuarios/{usuario}/activo', [UsuarioController::class, 'cambiarEstado'])->name('usuarios.estado');
+    // Cambios: solo admin
+    Route::middleware('rol:admin')->group(function () {
+        Route::post('/usuarios', [UsuarioController::class, 'store'])->name('usuarios.store');
+        Route::put('/usuarios/{usuario}', [UsuarioController::class, 'update'])->name('usuarios.update');
+        Route::patch('/usuarios/{usuario}/activo', [UsuarioController::class, 'cambiarEstado'])->name('usuarios.estado');
 
-    // Consulta: lista de niveles
-    Route::get('/niveles', [NivelController::class, 'index'])->name('niveles.index');
+        Route::post('/niveles', [NivelController::class, 'store'])->name('niveles.store');
+        Route::put('/niveles/{nivel}', [NivelController::class, 'update'])->name('niveles.update');
 
-    // Guarda niveles
-    Route::post('/niveles', [NivelController::class, 'store'])->name('niveles.store');
+        Route::post('/horarios', [HorarioController::class, 'store'])->name('horarios.store');
+        Route::put('/horarios/{horario}', [HorarioController::class, 'update'])->name('horarios.update');
 
-    // Edita niveles
-    Route::put('/niveles/{nivel}', [NivelController::class, 'update'])->name('niveles.update');
+        Route::post('/periodos', [PeriodoController::class, 'store'])->name('periodos.store');
+        Route::put('/periodos/{periodo}', [PeriodoController::class, 'update'])->name('periodos.update');
 
-    Route::get('/horarios', [HorarioController::class, 'index'])->name('horarios.index');
-    Route::post('/horarios', [HorarioController::class, 'store'])->name('horarios.store');
-    Route::put('/horarios/{horario}', [HorarioController::class, 'update'])->name('horarios.update');
+        Route::put('/grupos/{grupo}', [GrupoController::class, 'update'])->name('grupos.update');
+    });
 
-    Route::get('/grupos', [GrupoController::class, 'index'])->name('grupos.index');
-    Route::get('/docentes', [GrupoController::class, 'docentes'])->name('docentes.index');
-    Route::put('/grupos/{grupo}', [GrupoController::class, 'update'])->name('grupos.update');
-
-    Route::get('/periodos', [PeriodoController::class, 'index'])->name('periodos.index');
-    Route::post('/periodos', [PeriodoController::class, 'store'])->name('periodos.store');
-    Route::put('/periodos/{periodo}', [PeriodoController::class, 'update'])->name('periodos.update');
-
+    // Páginas del front, según el rol
     Route::get('/front/Proyecto/{ruta}', function (string $ruta) {
         $base = realpath(resource_path('paginas/Proyecto'));
         $archivo = realpath($base . '/' . $ruta);
@@ -62,10 +57,39 @@ Route::middleware(['auth', 'activo'])->group(function () {
             abort(404);
         }
 
+        $relativa = str_replace('\\', '/', substr($archivo, strlen($base) + 1));
+
+        $permitidas = [
+            'admin'    => [''],
+            'consulta' => ['inicio/inicio.php', 'Configuraciones/', 'Inscripciones/'],
+            'docente'  => ['inicio/docente/'],
+            'alumno'   => ['inicio/alumno_inscripcion'],
+        ];
+
+        $inicio = [
+            'admin'    => 'inicio/inicio.php',
+            'consulta' => 'inicio/inicio.php',
+            'docente'  => 'inicio/docente/misGrupos.php',
+            'alumno'   => 'inicio/alumno_inscripcion.php',
+        ];
+
+        $rol = auth()->user()->rol;
+        $autorizado = false;
+
+        foreach ($permitidas[$rol] ?? [] as $prefijo) {
+            if (str_starts_with($relativa, $prefijo)) {
+                $autorizado = true;
+                break;
+            }
+        }
+
+        if (! $autorizado) {
+            return redirect('/front/Proyecto/' . ($inicio[$rol] ?? 'inicio/inicio.php'));
+        }
+
         return response()->file($archivo, [
             'Content-Type' => 'text/html',
             'Cache-Control' => 'no-store, no-cache, must-revalidate',
         ]);
-
     })->where('ruta', '.*');
 });

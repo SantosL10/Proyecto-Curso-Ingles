@@ -92,7 +92,13 @@
         const datos = await respuesta.json();
 
         if (respuesta.ok) {
-            window.location.href = '/front/Proyecto/inicio/inicio.php';
+            const inicios = {
+                admin: '/front/Proyecto/inicio/inicio.php',
+                consulta: '/front/Proyecto/inicio/inicio.php',
+                docente: '/front/Proyecto/inicio/docente/misGrupos.php',
+                alumno: '/front/Proyecto/inicio/alumno_inscripcion.php'
+            };
+            window.location.href = inicios[datos.rol] || '/front/Proyecto/inicio/inicio.php';
         } else {
             alert(datos.mensaje || 'Revisa tus datos');
         }

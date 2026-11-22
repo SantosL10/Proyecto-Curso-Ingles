@@ -23,7 +23,7 @@
         <header class="encabezado">
             <img src="../../img/logo_its.png" alt="Logo ITSCC">
             <h1>Instituto Tecnológico Superior de Ciudad Constitución</h1>
-            <div class="usuario"><span></span><div class="avatar"><i class="bi bi-person"></i></div></div>
+            <div class="usuario"><span id="nombreUsuario"></span><div class="avatar"><i class="bi bi-person"></i></div></div>
         </header>
 
         <section class="tarjeta">
@@ -133,5 +133,6 @@
             archivo ? archivo.name : 'Subir imagen';
     });
 </script>
+<script src="/front/login/sesion.js"></script>
 </body>
 </html>

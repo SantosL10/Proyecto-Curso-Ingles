@@ -61,6 +61,18 @@ CREATE TABLE periodos (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------
+-- 3b. carreras: las que ve el alumno interno en el formulario
+-- ---------------------------------------------------------
+CREATE TABLE carreras (
+  id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  nombre      VARCHAR(100) NOT NULL,
+  activo      BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at  TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT uq_carreras_nombre UNIQUE (nombre)
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------
 -- 4. alumnos: datos que tienen todos
 -- ---------------------------------------------------------
 CREATE TABLE alumnos (
@@ -85,12 +97,15 @@ CREATE TABLE alumnos_internos (
   alumno_id       BIGINT UNSIGNED PRIMARY KEY,
   numero_control  VARCHAR(10) NOT NULL,
   semestre        TINYINT UNSIGNED NOT NULL,
+  carrera_id      BIGINT UNSIGNED NOT NULL,
   created_at      TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at      TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT uq_internos_control  UNIQUE (numero_control),
   CONSTRAINT ck_internos_semestre CHECK (semestre >= 1),
   CONSTRAINT fk_internos_alumno FOREIGN KEY (alumno_id)
-    REFERENCES alumnos (id) ON DELETE CASCADE
+    REFERENCES alumnos (id) ON DELETE CASCADE,
+  CONSTRAINT fk_internos_carrera FOREIGN KEY (carrera_id)
+    REFERENCES carreras (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------
@@ -208,7 +223,18 @@ INSERT INTO niveles (orden, clave, tipo, nombre) VALUES
   (6, 'EXT-UPI', 'externo', 'Upper-intermediate'),
   (7, 'EXT-ADV', 'externo', 'Advanced');
 
--- Verificación: deben salir 10 tablas
+  INSERT INTO carreras (nombre) VALUES
+  ('Licenciatura en Administración'),
+  ('Ingeniería en Industrias Alimentarias'),
+  ('Ingeniería en Gestión Empresarial'),
+  ('Gastronomía'),
+  ('Ingeniería en Electromecánica'),
+  ('Ingeniería Industrial'),
+  ('Ingeniería en Sistemas Computacionales'),
+  ('Arquitectura'),
+  ('Innovación Agrícola Sustentable');
+
+-- Verificación: deben salir 11 tablas
 SHOW TABLES;
 DESCRIBE users;
 DESCRIBE codigos_verificacion;

@@ -18,6 +18,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->alias([
             'activo' => \App\Http\Middleware\VerificarActivo::class,
+            'rol'    => \App\Http\Middleware\VerificarRol::class,
+
         ]);
         $middleware->redirectGuestsTo('/front/');
     })
