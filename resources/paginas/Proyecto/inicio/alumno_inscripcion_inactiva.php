@@ -16,7 +16,7 @@
     <aside class="menu">
         <div class="menu-nombre">CLE APP</div>
         <a href="alumno_inscripcion_inactiva.php" class="activo"><i class="bi bi-journal-text"></i>Inscripciones</a>
-        <div class="menu-salir"><a href="../../login/logout.php"><i class="bi bi-box-arrow-left"></i>Cerrar sesión</a></div>
+        <div class="menu-salir"><a href="#" id="cerrarSesion"><i class="bi bi-box-arrow-left"></i>Cerrar sesión</a></div>
     </aside>
 
     <main class="contenido">

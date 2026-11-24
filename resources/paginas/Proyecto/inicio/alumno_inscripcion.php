@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inscripción </title>
+    <title>Inscripción</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -16,7 +16,7 @@
     <aside class="menu">
         <div class="menu-nombre">CLE APP</div>
         <a href="alumno_inscripcion.php" class="activo"><i class="bi bi-journal-text"></i>Inscripciones</a>
-        <div class="menu-salir"><a href="../../login/logout.php"><i class="bi bi-box-arrow-left"></i>Cerrar sesión</a></div>
+        <div class="menu-salir"><a href="#" id="cerrarSesion"><i class="bi bi-box-arrow-left"></i>Cerrar sesión</a></div>
     </aside>
 
     <main class="contenido">
@@ -29,8 +29,10 @@
         <section class="tarjeta">
             <div class="tarjeta-titulo">
                 <h2>Formulario de inscripciones</h2>
-                <span class="estado activo">Activo</span>
+                <span class="estado activo" id="estadoForm">Activo</span>
             </div>
+
+            <p id="aviso" hidden style="margin: 0 0 16px; padding: 12px 16px; border-radius: 8px; background: rgba(0,0,0,0.05);"></p>
 
             <form enctype="multipart/form-data">
                 <div class="form-rejilla">
@@ -42,53 +44,48 @@
                         </select>
                     </div>
 
-                    
                     <div class="campo solo-interno">
-                        <label>No. Control</label>
-                        <input class="input" type="text" name="numero_control" placeholder="Ej. 233110169">
+                        <label for="numeroControl">No. Control</label>
+                        <input class="input" type="text" id="numeroControl" name="numero_control" placeholder="Ej. 233110169">
                     </div>
 
                     <div class="campo">
-                        <label>Nivel</label>
-                        <select class="select" name="nivel"></select>
+                        <label for="nivel">Nivel</label>
+                        <select class="select" id="nivel" name="nivel_id"></select>
                     </div>
 
-                    
                     <div class="campo solo-interno">
-                        <label>Semestre</label>
-                        <select class="select" name="semestre"></select>
+                        <label for="semestre">Semestre</label>
+                        <select class="select" id="semestre" name="semestre"></select>
                     </div>
 
                     <div class="campo">
-                        <label>Nombre completo</label>
-                        <input class="input" type="text" name="nombre" placeholder="Nombre y apellidos">
+                        <label for="nombre">Nombre completo</label>
+                        <input class="input" type="text" id="nombre" name="nombre" placeholder="Nombre y apellidos">
                     </div>
                     <div class="campo">
-                        <label>Celular</label>
-                        <input class="input" type="tel" name="celular" placeholder="613 000 0000">
+                        <label for="celular">Celular</label>
+                        <input class="input" type="tel" id="celular" name="celular" placeholder="613 000 0000">
                     </div>
                     <div class="campo">
-                        <label>Correo</label>
-                        <input class="input" type="email" name="correo" placeholder="Correo electrónico">
+                        <label for="correo">Correo</label>
+                        <input class="input" type="email" id="correo" name="correo" readonly>
                     </div>
                     <div class="campo">
-                        <label>Horario</label>
-                        <select class="select" name="horario"></select>
+                        <label for="horario">Horario</label>
+                        <select class="select" id="horario" name="hora_inicio"></select>
                     </div>
 
-                    
                     <div class="campo solo-interno">
-                        <label>Carrera</label>
-                        <select class="select" name="carrera"></select>
+                        <label for="carrera">Carrera</label>
+                        <select class="select" id="carrera" name="carrera_id"></select>
                     </div>
 
-                    
                     <div class="campo solo-externo" hidden>
-                        <label>Referencia de pago</label>
-                        <input class="input" type="text" name="referencia_pago" placeholder="Número de referencia del pago">
+                        <label for="referenciaPago">Referencia de pago</label>
+                        <input class="input" type="text" id="referenciaPago" name="referencia_pago" placeholder="Número de referencia del pago">
                     </div>
 
-                    <!-- SOL PARA  EXTERNOS -->
                     <div class="campo solo-externo" hidden>
                         <label>Comprobante de pago</label>
                         <label class="subir-archivo" for="comprobante">
@@ -102,7 +99,7 @@
 
                 <div class="form-botones">
                     <button type="reset" class="btn btn-rosa"><i class="bi bi-x-lg"></i> Cancelar</button>
-                    <button type="submit" class="btn btn-verde"><i class="bi bi-check2"></i> Guardar</button>
+                    <button type="submit" class="btn btn-verde" id="guardar"><i class="bi bi-check2"></i> Guardar</button>
                 </div>
             </form>
         </section>
@@ -110,28 +107,194 @@
 </div>
 
 <script>
-    // Muestra los campos de interno o de externo según lo que se elija
+    const cabeceras = { 'Accept': 'application/json' };
     const tipo = document.getElementById('tipoRegistro');
+    const form = document.querySelector('form');
+    const aviso = document.getElementById('aviso');
+    const guardar = document.getElementById('guardar');
+    const estadoForm = document.getElementById('estadoForm');
+    let datos = {};
+    let tipoInicial = 'interno';
 
+    // Convierte 13:30 (o 13:30:00) en 1:30 PM
+    function a12(texto) {
+        const [h, m] = texto.slice(0, 5).split(':').map(Number);
+        const sufijo = h >= 12 ? 'PM' : 'AM';
+        const h12 = h % 12 === 0 ? 12 : h % 12;
+        return `${h12}:${String(m).padStart(2, '0')} ${sufijo}`;
+    }
+
+    // Llena un select con opciones [{ valor, texto }] (sin usar innerHTML)
+    function llenarSelect(select, textoInicial, items) {
+        select.innerHTML = '';
+        const inicial = document.createElement('option');
+        inicial.value = '';
+        inicial.textContent = textoInicial;
+        select.appendChild(inicial);
+
+        items.forEach(item => {
+            const opcion = document.createElement('option');
+            opcion.value = item.valor;
+            opcion.textContent = item.texto;
+            select.appendChild(opcion);
+        });
+    }
+
+    // Muestra los campos de interno o de externo según lo que se elija
     function mostrarCampos() {
         const esInterno = tipo.value === 'interno';
         document.querySelectorAll('.solo-interno').forEach(c => c.hidden = !esInterno);
         document.querySelectorAll('.solo-externo').forEach(c => c.hidden = esInterno);
     }
-    tipo.addEventListener('change', mostrarCampos);
-    // Al presionar "Cancelar" el formulario regresa a "interno"
-    document.querySelector('form').addEventListener('reset', () => setTimeout(() => {
+
+    // Muestra un aviso y bloquea el botón Guardar
+    function bloquear(mensaje) {
+        aviso.textContent = mensaje;
+        aviso.hidden = false;
+        guardar.disabled = true;
+    }
+
+    // Pinta el formulario con los datos del tipo elegido
+    function pintar() {
+        const d = datos[tipo.value];
+        aviso.hidden = true;
+        guardar.disabled = false;
+
+        llenarSelect(document.getElementById('nivel'), 'Selecciona el nivel', []);
+        llenarSelect(document.getElementById('horario'), 'Selecciona el horario', []);
+        llenarSelect(document.getElementById('semestre'), 'Selecciona el semestre',
+            Array.from({ length: 12 }, (_, i) => ({ valor: i + 1, texto: `${i + 1}°` })));
+        llenarSelect(document.getElementById('carrera'), 'Selecciona la carrera',
+            d.carreras.map(c => ({ valor: c.id, texto: c.nombre })));
+
+        // Datos que ya se conocen de la cuenta o del alumno
+        document.getElementById('correo').value = d.correo;
+        document.getElementById('nombre').value = d.nombre || '';
+        document.getElementById('celular').value = d.alumno ? (d.alumno.celular || '') : '';
+
+        // El número de control se sugiere desde el correo institucional, pero se puede corregir
+        document.getElementById('numeroControl').value =
+            (d.alumno && d.alumno.numero_control) || d.control_sugerido || '';
+
+        if (d.alumno) {
+            if (d.alumno.semestre) document.getElementById('semestre').value = d.alumno.semestre;
+            if (d.alumno.carrera_id) document.getElementById('carrera').value = d.alumno.carrera_id;
+        }
+
+        const disponible = d.permitido && d.abierto;
+        estadoForm.textContent = disponible ? 'Activo' : 'Inactivo';
+        estadoForm.className = 'estado ' + (disponible ? 'activo' : 'inactivo');
+
+        if (!d.permitido) {
+            bloquear(d.motivo);
+            return;
+        }
+
+        if (!d.abierto) {
+            const quienes = tipo.value === 'interno' ? 'internos' : 'externos';
+            bloquear(`Las inscripciones de estudiantes ${quienes} no están abiertas por el momento.`);
+            return;
+        }
+
+        if (d.inscripcion) {
+            const i = d.inscripcion;
+            const estado = i.estado === 'pendiente' ? 'pendiente de validar' : 'aceptada';
+            bloquear(`Ya estás inscrito en ${i.clave} · ${i.nivel}, salón ${i.salon}, de ${a12(i.hora_inicio)} a ${a12(i.hora_fin)} (${estado}).`);
+            return;
+        }
+
+        if (!d.nivel) {
+            bloquear('No hay más niveles disponibles para ti en este tipo de registro.');
+            return;
+        }
+
+        llenarSelect(document.getElementById('nivel'), 'Selecciona el nivel',
+            [{ valor: d.nivel.id, texto: `${d.nivel.clave} · ${d.nivel.nombre}` }]);
+        document.getElementById('nivel').value = d.nivel.id;
+
+        if (!d.horarios.length) {
+            bloquear('Por ahora no hay horarios con lugar disponible para tu nivel.');
+            return;
+        }
+
+        llenarSelect(document.getElementById('horario'), 'Selecciona el horario',
+            d.horarios.map(h => ({
+                valor: h.hora_inicio,
+                texto: `${a12(h.hora_inicio)} - ${a12(h.hora_fin)} (${h.disponibles} lugares)`
+            })));
+    }
+
+    // Carga los datos de los dos tipos
+    async function cargar() {
+        const respuestas = await Promise.all(['interno', 'externo'].map(t =>
+            fetch(`/alumno/formulario?tipo=${t}`, { headers: cabeceras }).then(r => r.json())));
+
+        datos = { interno: respuestas[0], externo: respuestas[1] };
+
+        // El correo decide su tipo: institucional es interno y personal es externo
+        tipoInicial = datos.interno.correo_institucional ? 'interno' : 'externo';
+
+        // Si la inscripción de su tipo no está abierta, va a la página de inscripción inactiva
+        if (!datos[tipoInicial].abierto) {
+            window.location.href = '/front/Proyecto/inicio/alumno_inscripcion_inactiva.php';
+            return;
+        }
+
+        // Marca como cerrada la opción que no tenga inscripción abierta
+        Array.from(tipo.options).forEach(o => {
+            const nombre = o.value === 'interno' ? 'Estudiante interno' : 'Estudiante externo';
+            o.textContent = datos[o.value].abierto ? nombre : `${nombre} (inscripción cerrada)`;
+        });
+
+        tipo.value = tipoInicial;
         mostrarCampos();
+        pintar();
+    }
+
+    tipo.addEventListener('change', () => { mostrarCampos(); pintar(); });
+
+    // Al presionar "Cancelar" el formulario vuelve a su estado inicial
+    form.addEventListener('reset', () => setTimeout(() => {
+        tipo.value = tipoInicial;
+        mostrarCampos();
+        pintar();
         document.getElementById('nombreArchivo').textContent = 'Subir imagen';
     }));
-    mostrarCampos();
 
     // Muestra el nombre de la imagen que se eligió
     document.getElementById('comprobante').addEventListener('change', e => {
         const archivo = e.target.files[0];
-        document.getElementById('nombreArchivo').textContent =
-            archivo ? archivo.name : 'Subir imagen';
+        document.getElementById('nombreArchivo').textContent = archivo ? archivo.name : 'Subir imagen';
     });
+
+    // Guarda la inscripción
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        guardar.disabled = true;
+
+        try {
+            const respuesta = await fetch('/alumno/inscripcion', {
+                method: 'POST',
+                headers: cabeceras,
+                body: new FormData(form)
+            });
+            const resultado = await respuesta.json();
+
+            if (!respuesta.ok) {
+                const lista = resultado.errors ? Object.values(resultado.errors).flat().join('\n') : resultado.message;
+                alert(lista || 'No se pudo guardar');
+                guardar.disabled = false;
+                return;
+            }
+
+            alert(resultado.message);
+            await cargar();
+        } catch (error) {
+            alert('Error de conexión. Intenta de nuevo.');
+            guardar.disabled = false;
+        }
+    });
+    cargar();
 </script>
 <script src="/front/login/sesion.js"></script>
 </body>

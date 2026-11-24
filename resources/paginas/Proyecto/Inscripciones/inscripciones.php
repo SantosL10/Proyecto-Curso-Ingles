@@ -146,14 +146,9 @@
             <select class="select" id="grupo"><option>Selecciona el grupo</option></select>
             <small class="ayuda">Solo aparecen los grupos del mismo nivel y tipo que todavía tienen cupo.</small>
         </div>
-        <div class="campo">
-            <label for="horario">Horario</label>
-            <select class="select" id="horario"><option>Selecciona el horario</option></select>
-        </div>
-
         <div class="form-botones">
             <button type="button" class="btn btn-rosa" data-cerrar><i class="bi bi-x-lg"></i> Cancelar</button>
-            <button type="button" class="btn btn-verde"><i class="bi bi-check2"></i> Aceptar en este grupo</button>
+            <button type="button" class="btn btn-verde" id="confirmarAceptar"><i class="bi bi-check2"></i> Aceptar en este grupo</button>
         </div>
     </form>
 </dialog>
@@ -192,6 +187,145 @@
         document.getElementById('tituloTabla').textContent = 'Solicitudes ' + (b.dataset.ver === 'internos' ? 'internas' : 'externas');
     }));
 
+    const cabeceras = { 'Accept': 'application/json' };
+
+    const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+    // Convierte 13:30 (o 13:30:00) en 1:30 PM
+    function a12(texto) {
+        const [h, m] = texto.slice(0, 5).split(':').map(Number);
+        const sufijo = h >= 12 ? 'PM' : 'AM';
+        const h12 = h % 12 === 0 ? 12 : h % 12;
+        return `${h12}:${String(m).padStart(2, '0')} ${sufijo}`;
+    }
+
+    // Convierte 2027-02-01 (con o sin hora) en 01/02/2027
+    function formatoFecha(texto) {
+        const [anio, mes, dia] = texto.slice(0, 10).split('-');
+        return `${dia}/${mes}/${anio}`;
+    }
+
+    // Agrega una fila a una tabla; si la solicitud está pendiente, lleva el botón de aceptar
+    function agregarFila(cuerpo, textos, inscripcion) {
+        const fila = document.createElement('tr');
+
+        textos.forEach(texto => {
+            const celda = document.createElement('td');
+            celda.textContent = texto;
+            fila.appendChild(celda);
+        });
+
+        const acciones = document.createElement('td');
+        acciones.className = 'centro';
+
+        if (inscripcion.estado === 'pendiente') {
+            const grupo = document.createElement('div');
+            grupo.style.display = 'flex';
+            grupo.style.justifyContent = 'center';
+            grupo.style.gap = '8px';
+
+            const botonAceptar = document.createElement('button');
+            botonAceptar.type = 'button';
+            botonAceptar.className = 'btn-icono';
+            botonAceptar.title = 'Aceptar';
+            botonAceptar.innerHTML = '<i class="bi bi-person-check"></i>';
+            botonAceptar.addEventListener('click', () => abrirAceptar(inscripcion));
+
+            grupo.appendChild(botonAceptar);
+            acciones.appendChild(grupo);
+        }
+
+        fila.appendChild(acciones);
+        cuerpo.appendChild(fila);
+    }
+
+    // Trae las solicitudes y llena las dos tablas
+    async function cargarInscripciones() {
+        const respuesta = await fetch('/inscripciones', { headers: cabeceras });
+        const inscripciones = await respuesta.json();
+
+        const cuerpoInternos = document.querySelector('#internos tbody');
+        const cuerpoExternos = document.querySelector('#externos tbody');
+        cuerpoInternos.innerHTML = '';
+        cuerpoExternos.innerHTML = '';
+
+        inscripciones.forEach(i => {
+            const nivel = `${i.clave} · ${i.nivel}`;
+            const horario = `${a12(i.hora_inicio)} - ${a12(i.hora_fin)}`;
+
+            if (i.tipo === 'interno') {
+                agregarFila(cuerpoInternos, [
+                    i.numero_control || '-', i.nombre, i.carrera || '-', i.semestre || '-',
+                    nivel, horario, formatoFecha(i.fecha), mayuscula(i.estado)
+                ], i);
+            } else {
+                agregarFila(cuerpoExternos, [
+                    i.nombre, i.referencia || '-',
+                    nivel, horario, formatoFecha(i.fecha), mayuscula(i.estado)
+                ], i);
+            }
+        });
+    }
+
+    const ventanaAceptar = document.getElementById('ventanaAceptar');
+    const selGrupo = document.getElementById('grupo');
+    let inscripcionAceptando = null;
+
+    // Abre la ventana con los datos de la solicitud y los grupos disponibles
+    async function abrirAceptar(i) {
+        inscripcionAceptando = i;
+
+        const resumen = ventanaAceptar.querySelectorAll('.resumen b');
+        resumen[0].textContent = i.nombre;
+        resumen[1].textContent = `${i.clave} · ${i.nivel}`;
+        resumen[2].textContent = `${a12(i.hora_inicio)} - ${a12(i.hora_fin)} (salón ${i.salon})`;
+
+        const respuesta = await fetch(`/inscripciones/${i.id}/grupos`, { headers: cabeceras });
+        const grupos = await respuesta.json();
+
+        selGrupo.innerHTML = '';
+        const inicial = document.createElement('option');
+        inicial.value = '';
+        inicial.textContent = 'Selecciona el grupo';
+        selGrupo.appendChild(inicial);
+
+        grupos.forEach(g => {
+            const opcion = document.createElement('option');
+            opcion.value = g.id;
+            opcion.textContent = `${g.salon} · ${a12(g.hora_inicio)} - ${a12(g.hora_fin)} (${g.cupo - g.registrados} lugares)`;
+            selGrupo.appendChild(opcion);
+        });
+
+        // Viene elegido el grupo donde quedó la solicitud
+        selGrupo.value = i.grupo_id;
+        ventanaAceptar.showModal();
+    }
+
+    // Confirmar: acepta la solicitud en el grupo elegido
+    document.getElementById('confirmarAceptar').addEventListener('click', async () => {
+        if (!selGrupo.value) {
+            alert('Selecciona el grupo');
+            return;
+        }
+
+        const respuesta = await fetch(`/inscripciones/${inscripcionAceptando.id}/aceptar`, {
+            method: 'PUT',
+            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ grupo_id: selGrupo.value })
+        });
+
+        if (respuesta.ok) {
+            ventanaAceptar.close();
+            inscripcionAceptando = null;
+            cargarInscripciones();
+        } else {
+            const error = await respuesta.json();
+            const lista = error.errors ? Object.values(error.errors).flat().join('\n') : error.message;
+            alert(lista || 'No se pudo aceptar');
+        }
+    });
+
+    cargarInscripciones();
 
     document.addEventListener('click', e => {
         const abrir = e.target.closest('[data-abrir]');

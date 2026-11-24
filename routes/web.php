@@ -7,6 +7,8 @@ use App\Http\Controllers\HorarioController;
 use App\Http\Controllers\NivelController;
 use App\Http\Controllers\PeriodoController;
 use App\Http\Controllers\UsuarioController;
+use App\Http\Controllers\AlumnoInscripcionController;
+use App\Http\Controllers\InscripcionController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -28,6 +30,8 @@ Route::middleware(['auth', 'activo'])->group(function () {
         Route::get('/periodos', [PeriodoController::class, 'index'])->name('periodos.index');
         Route::get('/grupos', [GrupoController::class, 'index'])->name('grupos.index');
         Route::get('/docentes', [GrupoController::class, 'docentes'])->name('docentes.index');
+        Route::get('/inscripciones', [InscripcionController::class, 'index'])->name('inscripciones.index');
+        Route::get('/inscripciones/{id}/grupos', [InscripcionController::class, 'grupos'])->whereNumber('id')->name('inscripciones.grupos');
     });
 
     // Cambios: solo admin
@@ -46,6 +50,13 @@ Route::middleware(['auth', 'activo'])->group(function () {
         Route::put('/periodos/{periodo}', [PeriodoController::class, 'update'])->name('periodos.update');
 
         Route::put('/grupos/{grupo}', [GrupoController::class, 'update'])->name('grupos.update');
+        Route::put('/inscripciones/{id}/aceptar', [InscripcionController::class, 'aceptar'])->whereNumber('id')->name('inscripciones.aceptar');
+    });
+    
+    // Alumnos
+    Route::middleware('rol:alumno')->group(function () {
+        Route::get('/alumno/formulario', [AlumnoInscripcionController::class, 'formulario'])->name('alumno.formulario');
+        Route::post('/alumno/inscripcion', [AlumnoInscripcionController::class, 'guardar'])->name('alumno.inscripcion');
     });
 
     // Páginas del front, según el rol

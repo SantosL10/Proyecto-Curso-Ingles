@@ -24,6 +24,7 @@ abstract class Controller
             'date_format'  => 'El campo :attribute debe tener formato de hora (HH:MM).',
             'after'        => 'La :attribute debe ser posterior a la :date.',
             'regex' => 'El campo :attribute solo puede llevar letras y números, sin espacios.',
+            'between.numeric' => 'El campo :attribute debe estar entre :min y :max.',
         ];
     }
 
@@ -52,6 +53,11 @@ abstract class Controller
             'cupo'        => 'cupo',
             'docente_id'  => 'docente',
             'salon' => 'salón',
+            'numero_control' => 'número de control',
+            'semestre'       => 'semestre',
+            'carrera_id'     => 'carrera',
+            'celular'        => 'celular',
+            'grupo_id' => 'grupo',
         ];
     }
 }
