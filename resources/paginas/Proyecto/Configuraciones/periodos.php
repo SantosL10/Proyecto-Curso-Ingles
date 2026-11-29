@@ -51,9 +51,10 @@
                     <thead>
                         <tr>
                             <th>Nombre</th>
-                            <th>Periodo</th>
-                            <th>Inscripción internos</th>
-                            <th>Inscripción externos</th>
+                            <th>Inicio de clases</th>
+                            <th>Fin de clases</th>
+                            <th>Inscripción</th>
+                            <th>Estado</th>
                             <th class="centro">Acciones</th>
                         </tr>
                     </thead>
@@ -75,7 +76,8 @@
         <div class="form-rejilla">
             <div class="campo completo">
                 <label for="nombre">Nombre</label>
-                <input class="input" type="text" id="nombre" placeholder="Ej. Enero-Junio 2027">
+                <input class="input" type="text" id="nombre" placeholder="Ej. S-1-2027">
+                <p style="margin: 4px 0 0; font-size: 13px;">Formato del CLE: S-1 (enero-junio) o S-2 (agosto-diciembre) y el año</p>
             </div>
             <div class="campo">
                 <label for="fechaInicio">Inicio del periodo</label>
@@ -85,23 +87,12 @@
                 <label for="fechaFin">Fin del periodo</label>
                 <input class="input" type="date" id="fechaFin">
             </div>
-            <div class="campo">
-                <label for="internosInicio">Inicio inscripción internos</label>
-                <input class="input" type="date" id="internosInicio">
-            </div>
-            <div class="campo">
-                <label for="internosFin">Fin inscripción internos</label>
-                <input class="input" type="date" id="internosFin">
-            </div>
-            <div class="campo">
-                <label for="externosInicio">Inicio inscripción externos</label>
-                <input class="input" type="date" id="externosInicio">
-            </div>
-            <div class="campo">
-                <label for="externosFin">Fin inscripción externos</label>
-                <input class="input" type="date" id="externosFin">
-            </div>
         </div>
+
+        <p style="margin: 12px 0 0;">
+            <i class="bi bi-info-circle"></i> Las fechas de inscripción se configuran después en
+            <a href="../Inscripciones/inscripciones.php"><b>Inscripciones › Control de inscripción</b></a>.
+        </p>
 
         <div class="form-botones">
             <button type="button" class="btn btn-rosa" id="cancelarAgregar"><i class="bi bi-x-lg"></i> Cancelar</button>
@@ -132,10 +123,6 @@
             document.getElementById('nombre').value = p.nombre;
             document.getElementById('fechaInicio').value = p.fecha_inicio;
             document.getElementById('fechaFin').value = p.fecha_fin;
-            document.getElementById('internosInicio').value = p.insc_internos_inicio;
-            document.getElementById('internosFin').value = p.insc_internos_fin;
-            document.getElementById('externosInicio').value = p.insc_externos_inicio;
-            document.getElementById('externosFin').value = p.insc_externos_fin;
         }
 
         ventana.showModal();
@@ -144,6 +131,9 @@
     document.getElementById('abrirAgregar').addEventListener('click', () => abrirVentana(null));
     document.getElementById('cerrarAgregar').addEventListener('click', () => ventana.close());
     document.getElementById('cancelarAgregar').addEventListener('click', () => ventana.close());
+
+    // Texto de cada estado del periodo
+    const estados = { proximo: 'Próximo', actual: 'Actual', concluido: 'Concluido' };
 
     // Cargar la tabla
     async function cargarPeriodos() {
@@ -155,11 +145,17 @@
         periodos.forEach(p => {
             const fila = document.createElement('tr');
 
+            let inscripcion = 'Sin configurar';
+            if (p.inscripcion_configurada) {
+                inscripcion = 'Configurada';
+            }
+
             [
                 p.nombre,
-                `${formatoFecha(p.fecha_inicio)} - ${formatoFecha(p.fecha_fin)}`,
-                `${formatoFecha(p.insc_internos_inicio)} - ${formatoFecha(p.insc_internos_fin)}`,
-                `${formatoFecha(p.insc_externos_inicio)} - ${formatoFecha(p.insc_externos_fin)}`
+                formatoFecha(p.fecha_inicio),
+                formatoFecha(p.fecha_fin),
+                inscripcion,
+                estados[p.estado]
             ].forEach(texto => {
                 const celda = document.createElement('td');
                 celda.textContent = texto;
@@ -198,11 +194,7 @@
         const datos = {
             nombre: document.getElementById('nombre').value,
             fecha_inicio: document.getElementById('fechaInicio').value,
-            fecha_fin: document.getElementById('fechaFin').value,
-            insc_internos_inicio: document.getElementById('internosInicio').value,
-            insc_internos_fin: document.getElementById('internosFin').value,
-            insc_externos_inicio: document.getElementById('externosInicio').value,
-            insc_externos_fin: document.getElementById('externosFin').value
+            fecha_fin: document.getElementById('fechaFin').value
         };
 
         const url = periodoEditando ? `/periodos/${periodoEditando.id}` : '/periodos';

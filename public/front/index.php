@@ -36,7 +36,7 @@
 
             <form action="/login" method="POST">
                 <div class="campo">
-                    <label for="email">Email</label>
+                    <label for="email">Correo</label>
                     <div class="input-icono">
                         <input class="input" type="email" id="email" name="email" placeholder="correo@cdconstitucion.tecnm.mx">
                         <span class="icono"><i class="bi bi-person-fill"></i></span>
@@ -44,7 +44,7 @@
                 </div>
 
                 <div class="campo">
-                    <label for="password">Password</label>
+                    <label for="password">Contraseña</label>
                     <div class="input-icono">
                         <input class="input" type="password" id="password" name="email" placeholder="Tu contraseña">
                         <button type="button" class="icono" id="verPass" title="Mostrar contraseña"><i class="bi bi-lock-fill"></i></button>
@@ -52,7 +52,7 @@
                 </div>
 
                 <div class="login-pie">
-                    <a href="login/registro.php" class="enlace">¿Olvidé mi password?</a>
+                    <a href="login/registro.php" class="enlace">¿Olvidé mi contraseña?</a>
                     <button type="submit" class="btn btn-verde">Login <i class="bi bi-arrow-right"></i></button>
                 </div>
             </form>
