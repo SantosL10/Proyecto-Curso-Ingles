@@ -26,14 +26,22 @@ class PeriodoController extends Controller
             $configurada = $p->insc_internos_inicio && $p->insc_internos_fin
                 && $p->insc_externos_inicio && $p->insc_externos_fin;
 
+            // Abierta: hoy cae dentro de las fechas de ese tipo
+            $abiertaInternos = $p->insc_internos_inicio
+                && $hoy >= $p->insc_internos_inicio && $hoy <= $p->insc_internos_fin;
+            $abiertaExternos = $p->insc_externos_inicio
+                && $hoy >= $p->insc_externos_inicio && $hoy <= $p->insc_externos_fin;
+
             return $p->toArray() + [
                 'estado'                  => $estado,
                 'inscripcion_configurada' => (bool) $configurada,
+                'insc_internos_abierta'   => (bool) $abiertaInternos,
+                'insc_externos_abierta'   => (bool) $abiertaExternos,
             ];
         });
 
         return response()->json($periodos);
-    }
+    }   
     public function store(Request $request)
     {
         $datos = $request->validate($this->reglas(), $this->mensajes(), $this->atributos());
@@ -44,6 +52,29 @@ class PeriodoController extends Controller
     public function update(Request $request, Periodo $periodo)
     {
         $datos = $request->validate($this->reglas($periodo->id), $this->mensajes(), $this->atributos());
+
+        $periodo->update($datos);
+
+        return response()->json($periodo);
+    }
+
+    // Guarda las fechas de inscripción de un periodo (se capturan desde Inscripciones)
+    public function inscripcion(Request $request, Periodo $periodo)
+    {
+        // La inscripción puede abrirse antes de las clases y hasta el fin de clases del periodo
+        $limite = 'before_or_equal:' . $periodo->fecha_fin;
+
+        $mensajes = array_merge($this->mensajes(), [
+            'before_or_equal' => 'El campo :attribute no puede ser posterior al fin de clases ('
+                . date('d/m/Y', strtotime($periodo->fecha_fin)) . ').',
+        ]);
+
+        $datos = $request->validate([
+            'insc_internos_inicio' => 'required|date',
+            'insc_internos_fin'    => ['required', 'date', 'after_or_equal:insc_internos_inicio'],
+            'insc_externos_inicio' => 'required|date',
+            'insc_externos_fin'    => ['required', 'date', 'after_or_equal:insc_externos_inicio'],
+        ], $mensajes, $this->atributos());
 
         $periodo->update($datos);
 

@@ -853,3 +853,20 @@ textarea.input { resize: vertical; min-height: 80px; }
 .subir-archivo .bi { font-size: 1.15rem; }
 .subir-archivo span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .subir-archivo small { font-weight: 600; color: var(--texto-suave); }
+
+.selector-periodo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.selector-periodo label {
+    font-weight: 700;
+    color: var(--verde-texto);
+    white-space: nowrap;
+}
+
+#selPeriodo {
+    width: 190px;
+    flex: 0 0 190px;
+}

@@ -41,7 +41,10 @@
         <section class="tarjeta">
             <div class="tarjeta-titulo">
                 <h2>Control de inscripción</h2>
-                <span class="contador"></span>
+                <div class="selector-periodo">
+                    <label for="selPeriodo">Periodo:</label>
+                    <select class="select" id="selPeriodo" aria-label="Periodo"></select>
+                </div>
             </div>
 
             <form>
@@ -58,6 +61,7 @@
                                 <input class="input" type="date" id="internosA">
                             </div>
                         </div>
+                        <p style="margin: 12px 0 0;">Estado: <b id="estadoInternos">-</b></p>
                     </div>
 
                     <div class="periodo-bloque">
@@ -72,11 +76,15 @@
                                 <input class="input" type="date" id="externosA">
                             </div>
                         </div>
+                        <p style="margin: 12px 0 0;">Estado: <b id="estadoExternos">-</b></p>
+
                     </div>
                 </div>
 
+                <p style="margin: 12px 0 0;"><i class="bi bi-info-circle"></i> Fuera de estas fechas el sistema no permite inscribirse. Sin fechas, la inscripción queda cerrada.</p>
+
                 <div class="form-botones">
-                    <button type="button" class="btn btn-verde"><i class="bi bi-check2"></i> Guardar fechas</button>
+                    <button type="button" class="btn btn-verde" id="guardarFechas"><i class="bi bi-check2"></i> Guardar fechas</button>
                 </div>
             </form>
         </section>
@@ -324,6 +332,114 @@
             alert(lista || 'No se pudo aceptar');
         }
     });
+
+    const selPeriodo = document.getElementById('selPeriodo');
+    const estadosPeriodo = { proximo: 'Próximo', actual: 'Actual', concluido: 'Concluido' };
+    let periodos = [];
+
+    function periodoElegido() {
+        return periodos.find(p => String(p.id) === selPeriodo.value);
+    }
+
+    // Pone "Abierta" o "Cerrada" en el bloque que corresponda
+    function textoEstado(id, abierta) {
+        const texto = document.getElementById(id);
+        if (abierta) {
+            texto.textContent = 'Abierta';
+        } else {
+            texto.textContent = 'Cerrada';
+        }
+    }
+
+    // Muestra las fechas y el estado del periodo elegido
+    function pintarControl() {
+        const p = periodoElegido();
+        if (!p) return;
+
+        document.getElementById('internosDe').value = p.insc_internos_inicio || '';
+        document.getElementById('internosA').value = p.insc_internos_fin || '';
+        document.getElementById('externosDe').value = p.insc_externos_inicio || '';
+        document.getElementById('externosA').value = p.insc_externos_fin || '';
+
+        textoEstado('estadoInternos', p.insc_internos_abierta);
+        textoEstado('estadoExternos', p.insc_externos_abierta);
+    }
+
+    // Trae los periodos, llena el selector y muestra el elegido
+    async function cargarControl() {
+        const respuesta = await fetch('/periodos', { headers: cabeceras });
+        periodos = await respuesta.json();
+
+        const anterior = selPeriodo.value;
+        selPeriodo.innerHTML = '';
+
+        periodos.forEach(p => {
+            const opcion = document.createElement('option');
+            opcion.value = p.id;
+            opcion.textContent = `${p.nombre} (${estadosPeriodo[p.estado]})`;
+            selPeriodo.appendChild(opcion);
+        });
+
+        if (anterior) {
+            selPeriodo.value = anterior;
+        } else {
+            // De entrada: el que tiene inscripción abierta; si no hay, el próximo; si no, el más reciente
+            let elegido = periodos.find(p => p.insc_internos_abierta || p.insc_externos_abierta);
+
+            if (!elegido) {
+                const proximos = periodos.filter(p => p.estado === 'proximo');
+                if (proximos.length) {
+                    elegido = proximos[proximos.length - 1];
+                }
+            }
+
+            if (!elegido && periodos.length) {
+                elegido = periodos[0];
+            }
+
+            if (elegido) {
+                selPeriodo.value = elegido.id;
+            }
+        }
+
+        pintarControl();
+    }
+
+    selPeriodo.addEventListener('change', pintarControl);
+
+    // Guardar las 4 fechas del periodo elegido
+    document.getElementById('guardarFechas').addEventListener('click', async () => {
+        const p = periodoElegido();
+
+        if (!p) {
+            alert('Selecciona un periodo');
+            return;
+        }
+
+        const datos = {
+            insc_internos_inicio: document.getElementById('internosDe').value,
+            insc_internos_fin: document.getElementById('internosA').value,
+            insc_externos_inicio: document.getElementById('externosDe').value,
+            insc_externos_fin: document.getElementById('externosA').value
+        };
+
+        const respuesta = await fetch(`/periodos/${p.id}/inscripcion`, {
+            method: 'PUT',
+            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify(datos)
+        });
+
+        if (respuesta.ok) {
+            alert('Fechas guardadas.');
+            cargarControl();
+        } else {
+            const error = await respuesta.json();
+            const lista = error.errors ? Object.values(error.errors).flat().join('\n') : error.message;
+            alert(lista || 'No se pudo guardar');
+        }
+    });
+
+    cargarControl();
 
     cargarInscripciones();
 

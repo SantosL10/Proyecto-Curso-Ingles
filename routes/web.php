@@ -48,6 +48,7 @@ Route::middleware(['auth', 'activo'])->group(function () {
 
         Route::post('/periodos', [PeriodoController::class, 'store'])->name('periodos.store');
         Route::put('/periodos/{periodo}', [PeriodoController::class, 'update'])->name('periodos.update');
+        Route::put('/periodos/{periodo}/inscripcion', [PeriodoController::class, 'inscripcion'])->name('periodos.inscripcion');
 
         Route::put('/grupos/{grupo}', [GrupoController::class, 'update'])->name('grupos.update');
         Route::put('/inscripciones/{id}/aceptar', [InscripcionController::class, 'aceptar'])->whereNumber('id')->name('inscripciones.aceptar');

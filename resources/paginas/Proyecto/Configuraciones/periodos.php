@@ -61,6 +61,11 @@
                     <tbody id="tablaPeriodos"></tbody>
                 </table>
             </div>
+            <p style="margin: 12px 0 0;">
+                <i class="bi bi-info-circle"></i> Las fechas de inscripción de cada periodo se configuran en
+                <a href="../Inscripciones/inscripciones.php"><b>Inscripciones › Control de inscripción</b></a>.
+            </p>
+
         </section>
     </main>
 </div>
