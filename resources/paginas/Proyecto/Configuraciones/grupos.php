@@ -21,7 +21,6 @@
         <div class="submenu">
             <a href="grupos.php" class="activo"><i class="bi bi-collection"></i>Grupos</a>
             <a href="nivel.php"><i class="bi bi-bar-chart-steps"></i>Nivel</a>
-            <a href="horarios.php"><i class="bi bi-clock"></i>Horarios</a>
             <a href="periodos.php"><i class="bi bi-calendar-event"></i>Periodos</a>
             <a href="usuarios.php"><i class="bi bi-people"></i>Usuarios</a>
         </div>
@@ -189,14 +188,6 @@
             select.appendChild(opcion);
         });
     }
-    /*
-    // Etiqueta pequeña con fondo, como "Sin asignar" o "Inactivo"
-    function marca(texto, fondo, color) {
-        const span = document.createElement('span');
-        span.textContent = texto;
-        span.style.cssText = `background:${fondo};color:${color};padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;`;
-        return span;
-    }*/
 
     // Botón con icono de una fila; guarda qué acción hace y de qué grupo es
     function boton(accion, id, icono, titulo, rojo) {
@@ -215,49 +206,6 @@
 
         return b;
     }
-    /*
-    // Celda de inscritos: "1 / 30", aviso y barra
-    function celdaInscritos(g) {
-        const celda = document.createElement('td');
-        const registrados = Number(g.registrados);
-        const cupo = Number(g.cupo);
-        const porcentaje = Math.min(100, Math.round((registrados / cupo) * 100));
-
-        let color = '#5b9a45';
-        let aviso = '';
-
-        if (registrados >= cupo) {
-            color = '#b5432f';
-            aviso = 'Lleno';
-        } else if (porcentaje >= 80) {
-            color = '#c88a00';
-            aviso = 'Casi lleno';
-        }
-
-        
-        
-        const texto = document.createElement('div');
-        texto.textContent = `${registrados} / ${cupo}`;
-
-        if (aviso) {
-            const nota = document.createElement('small');
-            nota.textContent = aviso;
-            nota.style.color = color;
-            nota.style.marginLeft = '8px';
-            texto.appendChild(nota);
-        }
-
-        const barra = document.createElement('div');
-        barra.style.cssText = 'height:6px;width:130px;border-radius:999px;background:rgba(0,0,0,0.08);margin-top:6px;';
-
-        const relleno = document.createElement('div');
-        relleno.style.cssText = `height:100%;width:${porcentaje}%;border-radius:999px;background:${color};`;
-
-        barra.appendChild(relleno);
-        celda.append(texto, barra);
-
-        return celda;
-    }*/
 
     // Celda de inscritos: "1 / 30" y, si aplica, "Lleno" o "Casi lleno"
     function celdaInscritos(g) {
@@ -275,74 +223,6 @@
         celda.textContent = texto;
         return celda;
     }
-
-    /*
-    // Pinta la tabla según periodo, tipo y buscador
-    function pintarTabla() {
-        const texto = buscar.value.toLowerCase();
-        const cuerpo = document.getElementById('tablaGrupos');
-        cuerpo.innerHTML = '';
-
-        const visibles = grupos.filter(g => {
-            if (Number(g.periodo_id) !== Number(filtroPeriodo.value)) return false;
-            if (filtroTipo.value && g.tipo !== filtroTipo.value) return false;
-
-            const linea = `${g.clave} ${g.nivel} ${g.salon} ${g.docente || ''}`.toLowerCase();
-            return linea.includes(texto);
-        });
-
-        visibles.forEach(g => {
-            const fila = document.createElement('tr');
-            if (!g.activo) {
-                fila.style.opacity = '0.55';
-            }
-
-            const celdaGrupo = document.createElement('td');
-            const clave = document.createElement('b');
-            clave.textContent = g.clave;
-            celdaGrupo.append(clave, ` · ${g.nivel} `);
-            if (!g.activo) {
-                celdaGrupo.appendChild(marca('Inactivo', '#e6e6e6', '#666666'));
-            }
-
-            const celdaHorario = document.createElement('td');
-            celdaHorario.textContent = `${a12(g.hora_inicio)} - ${a12(g.hora_fin)}`;
-
-            const celdaAula = document.createElement('td');
-            celdaAula.textContent = g.salon;
-
-            const celdaDocente = document.createElement('td');
-            if (g.docente) {
-                celdaDocente.textContent = g.docente;
-            } else {
-                celdaDocente.appendChild(marca('Sin asignar', '#fbeab8', '#7a5b00'));
-            }
-
-            const celdaAcciones = document.createElement('td');
-            celdaAcciones.className = 'centro';
-
-            const grupoBotones = document.createElement('div');
-            grupoBotones.style.display = 'flex';
-            grupoBotones.style.justifyContent = 'center';
-            grupoBotones.style.gap = '8px';
-
-            const tituloEstado = g.activo ? 'Desactivar grupo' : 'Activar grupo';
-
-            grupoBotones.append(
-                boton('editar', g.id, 'bi-pencil', 'Editar grupo', false),
-                boton('docente', g.id, 'bi-person-plus', 'Asignar docente', false),
-                boton('lista', g.id, 'bi-list-ul', 'Lista de inscritos', false),
-                boton('estado', g.id, 'bi-power', tituloEstado, true)
-            );
-            celdaAcciones.appendChild(grupoBotones);
-
-            fila.append(celdaGrupo, celdaHorario, celdaAula, celdaDocente, celdaInscritos(g), celdaAcciones);
-            cuerpo.appendChild(fila);
-        });
-
-        const sinDocente = visibles.filter(g => g.activo && !g.docente_id).length;
-        document.getElementById('contadorGrupos').textContent = `${visibles.length} grupos · ${sinDocente} sin docente`;
-    }*/
 
     // Pinta la tabla según periodo, tipo y buscador
     function pintarTabla() {

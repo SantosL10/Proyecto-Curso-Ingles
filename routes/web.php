@@ -3,7 +3,6 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\GrupoController;
-use App\Http\Controllers\HorarioController;
 use App\Http\Controllers\NivelController;
 use App\Http\Controllers\PeriodoController;
 use App\Http\Controllers\UsuarioController;
@@ -26,7 +25,6 @@ Route::middleware(['auth', 'activo'])->group(function () {
     Route::middleware('rol:admin,consulta')->group(function () {
         Route::get('/usuarios', [UsuarioController::class, 'index'])->name('usuarios.index');
         Route::get('/niveles', [NivelController::class, 'index'])->name('niveles.index');
-        Route::get('/horarios', [HorarioController::class, 'index'])->name('horarios.index');
         Route::get('/periodos', [PeriodoController::class, 'index'])->name('periodos.index');
         Route::get('/grupos', [GrupoController::class, 'index'])->name('grupos.index');
         Route::get('/docentes', [GrupoController::class, 'docentes'])->name('docentes.index');
@@ -42,9 +40,6 @@ Route::middleware(['auth', 'activo'])->group(function () {
 
         Route::post('/niveles', [NivelController::class, 'store'])->name('niveles.store');
         Route::put('/niveles/{nivel}', [NivelController::class, 'update'])->name('niveles.update');
-
-        Route::post('/horarios', [HorarioController::class, 'store'])->name('horarios.store');
-        Route::put('/horarios/{horario}', [HorarioController::class, 'update'])->name('horarios.update');
 
         Route::post('/periodos', [PeriodoController::class, 'store'])->name('periodos.store');
         Route::put('/periodos/{periodo}', [PeriodoController::class, 'update'])->name('periodos.update');

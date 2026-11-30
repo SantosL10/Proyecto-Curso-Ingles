@@ -21,7 +21,6 @@
         <div class="submenu">
             <a href="grupos.php"><i class="bi bi-collection"></i>Grupos</a>
             <a href="nivel.php"><i class="bi bi-bar-chart-steps"></i>Nivel</a>
-            <a href="horarios.php"><i class="bi bi-clock"></i>Horarios</a>
             <a href="periodos.php" class="activo"><i class="bi bi-calendar-event"></i>Periodos</a>
             <a href="usuarios.php"><i class="bi bi-people"></i>Usuarios</a>
         </div>
