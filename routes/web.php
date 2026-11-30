@@ -51,6 +51,9 @@ Route::middleware(['auth', 'activo'])->group(function () {
         Route::put('/periodos/{periodo}/inscripcion', [PeriodoController::class, 'inscripcion'])->name('periodos.inscripcion');
 
         Route::put('/grupos/{grupo}', [GrupoController::class, 'update'])->name('grupos.update');
+        Route::post('/grupos', [GrupoController::class, 'store'])->name('grupos.store');
+        Route::put('/grupos/{grupo}/datos', [GrupoController::class, 'datos'])->name('grupos.datos');
+        Route::patch('/grupos/{grupo}/activo', [GrupoController::class, 'cambiarEstado'])->name('grupos.estado');
         Route::put('/inscripciones/{id}/aceptar', [InscripcionController::class, 'aceptar'])->whereNumber('id')->name('inscripciones.aceptar');
     });
     

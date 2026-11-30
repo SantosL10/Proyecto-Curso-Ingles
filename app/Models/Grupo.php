@@ -9,4 +9,11 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['periodo_id', 'nivel_id', 'salon', 'docente_id', 'hora_inicio', 'hora_fin', 'cupo'])]
 class Grupo extends Model
 {
+    protected function casts(): array
+    {
+        return [
+            'activo' => 'boolean',
+        ];
+    }
+
 }
