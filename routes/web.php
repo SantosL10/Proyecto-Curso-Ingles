@@ -6,6 +6,7 @@ use App\Http\Controllers\GrupoController;
 use App\Http\Controllers\NivelController;
 use App\Http\Controllers\PeriodoController;
 use App\Http\Controllers\UsuarioController;
+use App\Http\Controllers\AcreditacionController;
 use App\Http\Controllers\AlumnoInscripcionController;
 use App\Http\Controllers\InscripcionController;
 
@@ -29,6 +30,7 @@ Route::middleware(['auth', 'activo'])->group(function () {
         Route::get('/grupos', [GrupoController::class, 'index'])->name('grupos.index');
         Route::get('/docentes', [GrupoController::class, 'docentes'])->name('docentes.index');
         Route::get('/inscripciones', [InscripcionController::class, 'index'])->name('inscripciones.index');
+        Route::get('/alumnos', [AcreditacionController::class, 'index'])->name('alumnos.index');
         Route::get('/inscripciones/{id}/comprobante', [InscripcionController::class, 'comprobante'])->whereNumber('id')->name('inscripciones.comprobante');
     });
 
@@ -51,6 +53,8 @@ Route::middleware(['auth', 'activo'])->group(function () {
         Route::patch('/grupos/{grupo}/activo', [GrupoController::class, 'cambiarEstado'])->name('grupos.estado');
         Route::put('/inscripciones/{id}/aceptar', [InscripcionController::class, 'aceptar'])->whereNumber('id')->name('inscripciones.aceptar');
         Route::put('/inscripciones/{id}/rechazar', [InscripcionController::class, 'rechazar'])->whereNumber('id')->name('inscripciones.rechazar');
+        Route::get('/alumnos/buscar', [AcreditacionController::class, 'buscar'])->name('alumnos.buscar');
+        Route::post('/alumnos/{usuario}/nivel', [AcreditacionController::class, 'asignar'])->whereNumber('usuario')->name('alumnos.asignar');
     });
     
     // Alumnos
