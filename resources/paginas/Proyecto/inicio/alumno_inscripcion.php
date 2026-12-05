@@ -37,11 +37,8 @@
             <form enctype="multipart/form-data">
                 <div class="form-rejilla">
                     <div class="campo completo">
-                        <label for="tipoRegistro">Selecciona el tipo de registro</label>
-                        <select class="select" id="tipoRegistro" name="tipo">
-                            <option value="interno">Estudiante interno</option>
-                            <option value="externo">Estudiante externo</option>
-                        </select>
+                        <label for="tipoRegistro">Tipo de registro</label>
+                        <input class="input" type="text" id="tipoRegistro" readonly>
                     </div>
 
                     <div class="campo solo-interno">
@@ -142,9 +139,18 @@
 
     // Muestra los campos de interno o de externo según lo que se elija
     function mostrarCampos() {
-        const esInterno = tipo.value === 'interno';
+        const esInterno = tipoInicial === 'interno';
         document.querySelectorAll('.solo-interno').forEach(c => c.hidden = !esInterno);
         document.querySelectorAll('.solo-externo').forEach(c => c.hidden = esInterno);
+    }
+
+    // Muestra el tipo que le corresponde por su correo
+    function mostrarTipo() {
+        if (tipoInicial === 'interno') {
+            tipo.value = 'Estudiante interno';
+        } else {
+            tipo.value = 'Estudiante externo';
+        }
     }
 
     // Muestra un aviso y bloquea el botón Guardar
@@ -156,7 +162,7 @@
 
     // Pinta el formulario con los datos del tipo elegido
     function pintar() {
-        const d = datos[tipo.value];
+        const d = datos[tipoInicial];
         aviso.hidden = true;
         guardar.disabled = false;
 
@@ -191,7 +197,7 @@
         }
 
         if (!d.abierto) {
-            const quienes = tipo.value === 'interno' ? 'internos' : 'externos';
+            const quienes = tipoInicial === 'interno' ? 'internos' : 'externos';
             bloquear(`Las inscripciones de estudiantes ${quienes} no están abiertas por el momento.`);
             return;
         }
@@ -240,22 +246,14 @@
             return;
         }
 
-        // Marca como cerrada la opción que no tenga inscripción abierta
-        Array.from(tipo.options).forEach(o => {
-            const nombre = o.value === 'interno' ? 'Estudiante interno' : 'Estudiante externo';
-            o.textContent = datos[o.value].abierto ? nombre : `${nombre} (inscripción cerrada)`;
-        });
-
-        tipo.value = tipoInicial;
+        mostrarTipo();
         mostrarCampos();
         pintar();
     }
 
-    tipo.addEventListener('change', () => { mostrarCampos(); pintar(); });
-
     // Al presionar "Cancelar" el formulario vuelve a su estado inicial
     form.addEventListener('reset', () => setTimeout(() => {
-        tipo.value = tipoInicial;
+        mostrarTipo();
         mostrarCampos();
         pintar();
         document.getElementById('nombreArchivo').textContent = 'Subir imagen';

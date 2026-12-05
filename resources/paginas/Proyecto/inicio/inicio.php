@@ -54,7 +54,7 @@
             <div class="tabla-caja">
                 <table class="tabla">
                     <thead><tr><th>No. Control</th><th>Nombre</th><th>Carrera</th><th>Sem.</th>
-                    <th>Nivel</th><th>Horario</th><th>Fecha</th><th>Estado</th><th class="centro"></th></tr></thead>
+                    <th>Nivel</th><th>Horario</th><th>Fecha</th><th>Acción</th><th class="centro"></th></tr></thead>
                     
                 </table>
             </div>
@@ -63,8 +63,7 @@
             <div class="tabla-caja">
                 <table class="tabla">
                     <thead><tr><th>Nombre</th><th>Ref. Pago</th><th>Nivel</th><th>Horario</th>
-                    <th>Fecha</th><th>Estado</th><th class="centro"></th></tr></thead>
-                    
+                    <th>Fecha</th><th>Acción</th><th class="centro"></th></tr></thead>
                 </table>
             </div>
             </div>

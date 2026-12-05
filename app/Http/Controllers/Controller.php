@@ -25,6 +25,10 @@ abstract class Controller
             'after'        => 'La :attribute debe ser posterior a la :date.',
             'regex' => 'El campo :attribute solo puede llevar letras y números, sin espacios.',
             'between.numeric' => 'El campo :attribute debe estar entre :min y :max.',
+            'image'    => 'El archivo del :attribute debe ser una imagen.',
+            'mimes'    => 'El :attribute debe ser una imagen JPG o PNG.',
+            'max.file' => 'El :attribute no puede pesar más de :max KB.',
+            'uploaded' => 'No se pudo subir el :attribute. Intenta con una imagen más ligera.',
         ];
     }
 
@@ -58,6 +62,8 @@ abstract class Controller
             'carrera_id'     => 'carrera',
             'celular'        => 'celular',
             'grupo_id' => 'grupo',
+            'referencia_pago' => 'referencia de pago',
+            'comprobante'     => 'comprobante de pago',
         ];
     }
 }

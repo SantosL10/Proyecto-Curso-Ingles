@@ -40,10 +40,7 @@
         <section class="tarjeta">
             <div class="tarjeta-titulo">
                 <h2>Control de inscripción</h2>
-                <div class="selector-periodo">
-                    <label for="selPeriodo">Periodo:</label>
-                    <select class="select" id="selPeriodo" aria-label="Periodo"></select>
-                </div>
+                <select class="select" id="selPeriodo" aria-label="Periodo"></select>
             </div>
 
             <form>
@@ -76,7 +73,6 @@
                             </div>
                         </div>
                         <p style="margin: 12px 0 0;">Estado: <b id="estadoExternos">-</b></p>
-
                     </div>
                 </div>
 
@@ -92,10 +88,15 @@
            SOLICITUDES DE INSCRIPCIÓN
         -->
         <div class="herramientas espacio-arriba">
-            <div class="buscador"><i class="bi bi-search"></i><input class="input" type="search" placeholder="Buscar nombre del alumno"></div>
-            <select class="select" aria-label="Nivel"><option>Nivel</option></select>
-            <select class="select" aria-label="Horario"><option>Horario</option></select>
-            <select class="select" aria-label="Estado"><option>Estado</option></select>
+            <div class="buscador"><i class="bi bi-search"></i><input class="input" type="search" id="filtroBuscar" placeholder="Buscar nombre del alumno"></div>
+            <select class="select" id="filtroNivel" aria-label="Nivel"><option value="">Nivel</option></select>
+            <select class="select" id="filtroHorario" aria-label="Horario"><option value="">Horario</option></select>
+            <select class="select" id="filtroEstado" aria-label="Estado">
+                <option value="">Estado</option>
+                <option value="pendiente">Pendiente</option>
+                <option value="aceptada">Aceptada</option>
+                <option value="rechazada">Rechazada</option>
+            </select>
         </div>
 
         <section class="tarjeta">
@@ -121,7 +122,7 @@
             <div id="externos" hidden>
             <div class="tabla-caja">
                 <table class="tabla acciones-fijas">
-                    <thead><tr><th>Nombre</th><th>Ref. Pago</th><th>Nivel</th><th>Horario</th>
+                    <thead><tr><th>Nombre</th><th>Correo</th><th>Ref. Pago</th><th>Nivel</th><th>Horario</th>
                     <th>Fecha</th><th>Estado</th><th class="centro">Acciones</th></tr></thead>
                     <tbody>
                     </tbody>
@@ -132,36 +133,58 @@
     </main>
 </div>
 
-<!-- 
-     ACEPTAR INSCRIPCIÓN
+<!--
+     DETALLE / ACEPTAR INSCRIPCIÓN
 -->
-<dialog class="ventana" id="ventanaAceptar">
+<dialog class="ventana" id="ventanaDetalle">
     <form>
         <div class="ventana-titulo">
-            <h2><i class="bi bi-person-check"></i> Aceptar inscripción</h2>
+            <h2 id="tituloDetalle">Aceptar inscripción</h2>
             <button type="button" class="btn-icono cerrar" data-cerrar title="Cerrar"><i class="bi bi-x-lg"></i></button>
         </div>
 
         <div class="resumen">
             <div><span>Alumno</span><b></b></div>
-            <div><span>Nivel solicitado</span><b></b></div>
-            <div><span>Horario solicitado</span><b></b></div>
+            <div><span>Nivel</span><b></b></div>
+            <div><span>Horario</span><b></b></div>
+            <div><span>Salón</span><b></b></div>
+            <div id="filaReferencia"><span>Referencia de pago</span><b></b></div>
         </div>
 
-        <div class="campo">
-            <label for="grupo">Grupo</label>
-            <select class="select" id="grupo"><option>Selecciona el grupo</option></select>
-            <small class="ayuda">Solo aparecen los grupos del mismo nivel y tipo que todavía tienen cupo.</small>
+        <div id="bloqueComprobante" style="margin: 12px 0 0;">
+            <button type="button" class="btn btn-borde" id="verComprobante"><i class="bi bi-image"></i> Ver comprobante</button>
         </div>
+
         <div class="form-botones">
-            <button type="button" class="btn btn-rosa" data-cerrar><i class="bi bi-x-lg"></i> Cancelar</button>
-            <button type="button" class="btn btn-verde" id="confirmarAceptar"><i class="bi bi-check2"></i> Aceptar en este grupo</button>
+            <button type="button" class="btn btn-rosa" data-cerrar><i class="bi bi-x-lg"></i> Cerrar</button>
+            <button type="button" class="btn btn-verde" id="confirmarAceptar"><i class="bi bi-check2"></i> Aceptar</button>
         </div>
     </form>
 </dialog>
 
-<!-- 
-     RECHAZAR INSCRIPCIÓN 
+<!--
+     COMPROBANTE DE PAGO 
+-->
+<dialog class="ventana" id="ventanaComprobante" style="width: min(900px, 94vw); max-width: none;">
+    <form>
+        <div class="ventana-titulo">
+            <h2>Comprobante de pago</h2>
+            <button type="button" class="btn-icono cerrar" data-cerrar title="Cerrar"><i class="bi bi-x-lg"></i></button>
+        </div>
+
+        <p id="referenciaComprobante" style="margin: 0 0 12px;"></p>
+
+        <img id="imagenComprobante" alt="Comprobante de pago" style="display: block; max-width: 100%; max-height: 75vh; margin: 0 auto; border-radius: 8px;">
+        <p id="sinComprobante" hidden>No se pudo cargar el comprobante.</p>
+        <!--
+        <div class="form-botones">
+            <button type="button" class="btn btn-rosa" data-cerrar><i class="bi bi-x-lg"></i> Cerrar</button>
+        </div>-->
+    </form>
+</dialog>
+
+<!--
+     RECHAZAR INSCRIPCIÓN
 -->
 <dialog class="ventana" id="ventanaRechazar">
     <form>
@@ -181,7 +204,7 @@
 
         <div class="form-botones">
             <button type="button" class="btn btn-borde" data-cerrar>Cancelar</button>
-            <button type="button" class="btn btn-rosa"><i class="bi bi-x-lg"></i> Rechazar</button>
+            <button type="button" class="btn btn-rosa" id="confirmarRechazar"><i class="bi bi-x-lg"></i> Rechazar</button>
         </div>
     </form>
 </dialog>
@@ -212,53 +235,110 @@
         return `${dia}/${mes}/${anio}`;
     }
 
-    // Agrega una fila a una tabla; si la solicitud está pendiente, lleva el botón de aceptar
+    // ---------- Solicitudes ----------
+
+    // Agrega una fila a una tabla, con el botón de ver y, si está pendiente, el de aceptar
     function agregarFila(cuerpo, textos, inscripcion) {
         const fila = document.createElement('tr');
 
-        textos.forEach(texto => {
+        textos.forEach((texto, indice) => {
             const celda = document.createElement('td');
             celda.textContent = texto;
+
+            // La última columna de texto es el Estado: ahí va el motivo si lo tiene
+            if (indice === textos.length - 1 && inscripcion.motivo_rechazo) {
+                const motivo = document.createElement('small');
+                motivo.style.display = 'block';
+                motivo.textContent = inscripcion.motivo_rechazo;
+                celda.appendChild(motivo);
+            }
+
             fila.appendChild(celda);
         });
 
         const acciones = document.createElement('td');
         acciones.className = 'centro';
 
-        if (inscripcion.estado === 'pendiente') {
-            const grupo = document.createElement('div');
-            grupo.style.display = 'flex';
-            grupo.style.justifyContent = 'center';
-            grupo.style.gap = '8px';
+        const grupo = document.createElement('div');
+        grupo.style.display = 'flex';
+        grupo.style.justifyContent = 'center';
+        grupo.style.gap = '8px';
 
+        const botonVer = document.createElement('button');
+        botonVer.type = 'button';
+        botonVer.className = 'btn-icono';
+        botonVer.title = 'Ver';
+        botonVer.innerHTML = '<i class="bi bi-eye"></i>';
+        botonVer.addEventListener('click', () => abrirDetalle(inscripcion, false));
+        grupo.appendChild(botonVer);
+
+        if (inscripcion.estado === 'pendiente') {
             const botonAceptar = document.createElement('button');
             botonAceptar.type = 'button';
             botonAceptar.className = 'btn-icono';
             botonAceptar.title = 'Aceptar';
-            botonAceptar.innerHTML = '<i class="bi bi-person-check"></i>';
-            botonAceptar.addEventListener('click', () => abrirAceptar(inscripcion));
-
+            botonAceptar.innerHTML = '<i class="bi bi-check2"></i>';
+            botonAceptar.addEventListener('click', () => abrirDetalle(inscripcion, true));
             grupo.appendChild(botonAceptar);
-            acciones.appendChild(grupo);
+
+            // Rechazar: solo externos (los que pagan)
+            if (inscripcion.tipo === 'externo') {
+                const botonRechazar = document.createElement('button');
+                botonRechazar.type = 'button';
+                botonRechazar.className = 'btn-icono';
+                botonRechazar.title = 'Rechazar';
+                botonRechazar.innerHTML = '<i class="bi bi-x-lg"></i>';
+                botonRechazar.addEventListener('click', () => abrirRechazar(inscripcion));
+                grupo.appendChild(botonRechazar);
+            }
         }
 
+        acciones.appendChild(grupo);
         fila.appendChild(acciones);
         cuerpo.appendChild(fila);
     }
 
-    // Trae las solicitudes y llena las dos tablas
-    async function cargarInscripciones() {
-        const respuesta = await fetch('/inscripciones', { headers: cabeceras });
-        const inscripciones = await respuesta.json();
+    // ---------- Filtros ----------
+    const filtroBuscar = document.getElementById('filtroBuscar');
+    const filtroNivel = document.getElementById('filtroNivel');
+    const filtroHorario = document.getElementById('filtroHorario');
+    const filtroEstado = document.getElementById('filtroEstado');
+    let todasInscripciones = [];
+
+    const textoHorario = (i) => `${a12(i.hora_inicio)} - ${a12(i.hora_fin)}`;
+
+    // Llena un select con valores sin repetir, dejando la primera opción (el título)
+    function llenarOpciones(select, valores) {
+        const actual = select.value;
+        select.length = 1;
+
+        [...new Set(valores)].forEach(valor => {
+            const opcion = document.createElement('option');
+            opcion.value = valor;
+            opcion.textContent = valor;
+            select.appendChild(opcion);
+        });
+
+        select.value = actual;
+    }
+
+    // Dibuja las dos tablas con las solicitudes que pasan los filtros
+    function pintarTablas() {
+        const texto = filtroBuscar.value.trim().toLowerCase();
 
         const cuerpoInternos = document.querySelector('#internos tbody');
         const cuerpoExternos = document.querySelector('#externos tbody');
         cuerpoInternos.innerHTML = '';
         cuerpoExternos.innerHTML = '';
 
-        inscripciones.forEach(i => {
+        todasInscripciones.forEach(i => {
             const nivel = `${i.clave} · ${i.nivel}`;
-            const horario = `${a12(i.hora_inicio)} - ${a12(i.hora_fin)}`;
+            const horario = textoHorario(i);
+
+            if (texto && !i.nombre.toLowerCase().includes(texto)) return;
+            if (filtroNivel.value && nivel !== filtroNivel.value) return;
+            if (filtroHorario.value && horario !== filtroHorario.value) return;
+            if (filtroEstado.value && i.estado !== filtroEstado.value) return;
 
             if (i.tipo === 'interno') {
                 agregarFila(cuerpoInternos, [
@@ -267,68 +347,150 @@
                 ], i);
             } else {
                 agregarFila(cuerpoExternos, [
-                    i.nombre, i.referencia || '-',
+                    i.nombre, i.correo, i.referencia || '-',
                     nivel, horario, formatoFecha(i.fecha), mayuscula(i.estado)
                 ], i);
             }
         });
     }
 
-    const ventanaAceptar = document.getElementById('ventanaAceptar');
-    const selGrupo = document.getElementById('grupo');
-    let inscripcionAceptando = null;
+    // Trae las solicitudes, llena los selects y dibuja las tablas
+    async function cargarInscripciones() {
+        const respuesta = await fetch('/inscripciones', { headers: cabeceras });
+        todasInscripciones = await respuesta.json();
 
-    // Abre la ventana con los datos de la solicitud y los grupos disponibles
-    async function abrirAceptar(i) {
-        inscripcionAceptando = i;
+        //llenarOpciones(filtroNivel, todasInscripciones.map(i => i.nivel));
 
-        const resumen = ventanaAceptar.querySelectorAll('.resumen b');
-        resumen[0].textContent = i.nombre;
-        resumen[1].textContent = `${i.clave} · ${i.nivel}`;
-        resumen[2].textContent = `${a12(i.hora_inicio)} - ${a12(i.hora_fin)} (salón ${i.salon})`;
+        const porHora = [...todasInscripciones].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio));
+        llenarOpciones(filtroHorario, porHora.map(textoHorario));
 
-        const respuesta = await fetch(`/inscripciones/${i.id}/grupos`, { headers: cabeceras });
-        const grupos = await respuesta.json();
-
-        selGrupo.innerHTML = '';
-        const inicial = document.createElement('option');
-        inicial.value = '';
-        inicial.textContent = 'Selecciona el grupo';
-        selGrupo.appendChild(inicial);
-
-        grupos.forEach(g => {
-            const opcion = document.createElement('option');
-            opcion.value = g.id;
-            opcion.textContent = `${g.salon} · ${a12(g.hora_inicio)} - ${a12(g.hora_fin)} (${g.cupo - g.registrados} lugares)`;
-            selGrupo.appendChild(opcion);
-        });
-
-        // Viene elegido el grupo donde quedó la solicitud
-        selGrupo.value = i.grupo_id;
-        ventanaAceptar.showModal();
+        pintarTablas();
     }
 
-    // Confirmar: acepta la solicitud en el grupo elegido
-    document.getElementById('confirmarAceptar').addEventListener('click', async () => {
-        if (!selGrupo.value) {
-            alert('Selecciona el grupo');
-            return;
+    filtroBuscar.addEventListener('input', pintarTablas);
+    [filtroNivel, filtroHorario, filtroEstado].forEach(s => s.addEventListener('change', pintarTablas));
+
+    // Llena el filtro de Nivel con todos los niveles, internos primero y por orden
+    async function cargarFiltroNiveles() {
+        const respuesta = await fetch('/niveles', { headers: cabeceras });
+        const niveles = await respuesta.json();
+
+        niveles.sort((a, b) => {
+            if (a.tipo !== b.tipo) return a.tipo === 'interno' ? -1 : 1;
+            return a.orden - b.orden;
+        });
+
+        niveles.forEach(n => {
+            const opcion = document.createElement('option');
+            opcion.value = `${n.clave} · ${n.nombre}`;
+            opcion.textContent = opcion.value;
+            filtroNivel.appendChild(opcion);
+        });
+    }
+
+    // ---------- Detalle, comprobante y aceptar ----------
+    const ventanaDetalle = document.getElementById('ventanaDetalle');
+    const ventanaComprobante = document.getElementById('ventanaComprobante');
+    const imagenComprobante = document.getElementById('imagenComprobante');
+    const sinComprobante = document.getElementById('sinComprobante');
+    let inscripcionDetalle = null;
+
+    // Si la imagen no carga, se avisa en lugar de dejar un hueco
+    imagenComprobante.addEventListener('error', () => {
+        imagenComprobante.hidden = true;
+        sinComprobante.hidden = false;
+    });
+
+    // Al cerrar la ventana grande se suelta la imagen
+    ventanaComprobante.addEventListener('close', () => {
+        imagenComprobante.removeAttribute('src');
+    });
+
+    // Abre el detalle de una solicitud; si va a aceptar, muestra el botón Aceptar
+    function abrirDetalle(i, aceptando) {
+        inscripcionDetalle = i;
+
+        const resumen = ventanaDetalle.querySelectorAll('.resumen b');
+        resumen[0].textContent = i.nombre;
+        resumen[1].textContent = `${i.clave} · ${i.nivel}`;
+        resumen[2].textContent = `${a12(i.hora_inicio)} - ${a12(i.hora_fin)}`;
+        resumen[3].textContent = i.salon;
+        resumen[4].textContent = i.referencia || '-';
+
+        // Solo quienes pagaron tienen referencia y comprobante
+        const tienePago = !!i.pago_id;
+        document.getElementById('filaReferencia').hidden = !tienePago;
+        document.getElementById('bloqueComprobante').hidden = !tienePago;
+
+        if (aceptando) {
+            document.getElementById('tituloDetalle').textContent = 'Aceptar inscripción';
+        } else {
+            document.getElementById('tituloDetalle').textContent = 'Detalle de la inscripción';
         }
 
-        const respuesta = await fetch(`/inscripciones/${inscripcionAceptando.id}/aceptar`, {
+        document.getElementById('confirmarAceptar').hidden = !aceptando;
+        ventanaDetalle.showModal();
+    }
+
+    // Botón "Ver comprobante": abre la imagen en grande en otra ventana
+    document.getElementById('verComprobante').addEventListener('click', () => {
+        document.getElementById('referenciaComprobante').textContent =
+            `Referencia de pago: ${inscripcionDetalle.referencia || '-'}`;
+
+        sinComprobante.hidden = true;
+        imagenComprobante.hidden = false;
+        imagenComprobante.src = `/inscripciones/${inscripcionDetalle.id}/comprobante`;
+        ventanaComprobante.showModal();
+    });
+
+    // Confirmar: acepta la solicitud en el grupo que ya tiene
+    document.getElementById('confirmarAceptar').addEventListener('click', async () => {
+        const respuesta = await fetch(`/inscripciones/${inscripcionDetalle.id}/aceptar`, {
             method: 'PUT',
-            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify({ grupo_id: selGrupo.value })
+            headers: cabeceras
         });
 
         if (respuesta.ok) {
-            ventanaAceptar.close();
-            inscripcionAceptando = null;
+            ventanaDetalle.close();
+            inscripcionDetalle = null;
+            cargarInscripciones();
+        } else {
+            const error = await respuesta.json();
+            alert(error.message || 'No se pudo aceptar');
+        }
+    });
+
+    // ---------- Control de inscripción ----------
+
+    // ---------- Rechazar ----------
+    const ventanaRechazar = document.getElementById('ventanaRechazar');
+    const campoMotivo = document.getElementById('motivo');
+    let inscripcionRechazo = null;
+
+    // Abre la ventana de rechazo con el nombre del alumno y el motivo vacío
+    function abrirRechazar(i) {
+        inscripcionRechazo = i;
+        ventanaRechazar.querySelector('.resumen b').textContent = i.nombre;
+        campoMotivo.value = '';
+        ventanaRechazar.showModal();
+    }
+
+    // Confirmar: rechaza la solicitud y guarda el motivo
+    document.getElementById('confirmarRechazar').addEventListener('click', async () => {
+        const respuesta = await fetch(`/inscripciones/${inscripcionRechazo.id}/rechazar`, {
+            method: 'PUT',
+            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ motivo: campoMotivo.value.trim() })
+        });
+
+        if (respuesta.ok) {
+            ventanaRechazar.close();
+            inscripcionRechazo = null;
             cargarInscripciones();
         } else {
             const error = await respuesta.json();
             const lista = error.errors ? Object.values(error.errors).flat().join('\n') : error.message;
-            alert(lista || 'No se pudo aceptar');
+            alert(lista || 'No se pudo rechazar');
         }
     });
 
@@ -438,10 +600,7 @@
         }
     });
 
-    cargarControl();
-
-    cargarInscripciones();
-
+    // ---------- Abrir y cerrar ventanas ----------
     document.addEventListener('click', e => {
         const abrir = e.target.closest('[data-abrir]');
         if (abrir) document.getElementById(abrir.dataset.abrir).showModal();
@@ -449,6 +608,9 @@
         if (cerrar) cerrar.closest('dialog').close();
     });
 
+    cargarInscripciones();
+    cargarControl();
+    cargarFiltroNiveles();
 </script>
 <script src="/front/login/sesion.js"></script>
 </body>

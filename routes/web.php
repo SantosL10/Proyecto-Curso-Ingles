@@ -29,7 +29,7 @@ Route::middleware(['auth', 'activo'])->group(function () {
         Route::get('/grupos', [GrupoController::class, 'index'])->name('grupos.index');
         Route::get('/docentes', [GrupoController::class, 'docentes'])->name('docentes.index');
         Route::get('/inscripciones', [InscripcionController::class, 'index'])->name('inscripciones.index');
-        Route::get('/inscripciones/{id}/grupos', [InscripcionController::class, 'grupos'])->whereNumber('id')->name('inscripciones.grupos');
+        Route::get('/inscripciones/{id}/comprobante', [InscripcionController::class, 'comprobante'])->whereNumber('id')->name('inscripciones.comprobante');
     });
 
     // Cambios: solo admin
@@ -50,6 +50,7 @@ Route::middleware(['auth', 'activo'])->group(function () {
         Route::put('/grupos/{grupo}/datos', [GrupoController::class, 'datos'])->name('grupos.datos');
         Route::patch('/grupos/{grupo}/activo', [GrupoController::class, 'cambiarEstado'])->name('grupos.estado');
         Route::put('/inscripciones/{id}/aceptar', [InscripcionController::class, 'aceptar'])->whereNumber('id')->name('inscripciones.aceptar');
+        Route::put('/inscripciones/{id}/rechazar', [InscripcionController::class, 'rechazar'])->whereNumber('id')->name('inscripciones.rechazar');
     });
     
     // Alumnos

@@ -3,8 +3,9 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\DB;
-use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\Exceptions\HttpResponseException;
 
 // Solicitudes de inscripción que ve el administrador
 class InscripcionController extends Controller
@@ -34,51 +35,21 @@ class InscripcionController extends Controller
                 'alumnos_internos.numero_control',
                 'alumnos_internos.semestre',
                 'carreras.nombre as carrera',
-                'pagos.referencia'
+                'pagos.referencia',
+                'alumnos.correo',
+                'pagos.id as pago_id',
+                'pagos.motivo_rechazo',
             )
             ->orderByDesc('inscripciones.created_at')
             ->get();
 
         return response()->json($inscripciones);
     }
-    // Grupos a los que se puede pasar una solicitud: mismo periodo y nivel, con cupo
-    public function grupos(int $id)
+
+    // Acepta una solicitud en el grupo que ya tiene asignado
+    public function aceptar(int $id)
     {
-        $inscripcion = DB::table('inscripciones')->where('id', $id)->first();
-
-        if (! $inscripcion) {
-            return response()->json(['message' => 'La inscripción no existe.'], 404);
-        }
-
-        $actual = DB::table('grupos')->where('id', $inscripcion->grupo_id)->first();
-
-        $grupos = DB::table('grupos')
-            ->where('periodo_id', $inscripcion->periodo_id)
-            ->where('nivel_id', $actual->nivel_id)
-            ->select('id', 'salon', 'hora_inicio', 'hora_fin', 'cupo')
-            ->selectSub(function ($q) {
-                $q->from('inscripciones')
-                  ->selectRaw('count(*)')
-                  ->whereColumn('inscripciones.grupo_id', 'grupos.id')
-                  ->where('inscripciones.estado', '<>', 'rechazada');
-            }, 'registrados')
-            ->orderBy('hora_inicio')
-            ->orderBy('salon')
-            ->get()
-            ->filter(fn ($g) => (int) $g->id === (int) $inscripcion->grupo_id || $g->registrados < $g->cupo)
-            ->values();
-
-        return response()->json($grupos);
-    }
-
-    // Acepta una solicitud en el grupo que elija el admin
-    public function aceptar(Request $request, int $id)
-    {
-        $datos = $request->validate([
-            'grupo_id' => ['required', 'integer', 'exists:grupos,id'],
-        ], $this->mensajes(), $this->atributos());
-
-        return DB::transaction(function () use ($datos, $id) {
+        return DB::transaction(function () use ($id) {
             $inscripcion = DB::table('inscripciones')->where('id', $id)->lockForUpdate()->first();
 
             if (! $inscripcion) {
@@ -89,33 +60,56 @@ class InscripcionController extends Controller
                 $this->fallo('Esta inscripción ya fue atendida.');
             }
 
-            $actual = DB::table('grupos')->where('id', $inscripcion->grupo_id)->first();
-            $nuevo = DB::table('grupos')->where('id', $datos['grupo_id'])->lockForUpdate()->first();
-
-            // El grupo debe ser del mismo periodo y nivel que pidió el alumno
-            if ((int) $nuevo->periodo_id !== (int) $actual->periodo_id || (int) $nuevo->nivel_id !== (int) $actual->nivel_id) {
-                $this->fallo('El grupo debe ser del mismo periodo y nivel que pidió el alumno.');
-            }
-
-            // Si lo cambia de grupo, que el nuevo todavía tenga lugar
-            if ((int) $nuevo->id !== (int) $actual->id) {
-                $registrados = DB::table('inscripciones')
-                    ->where('grupo_id', $nuevo->id)
-                    ->where('estado', '<>', 'rechazada')
-                    ->count();
-
-                if ($registrados >= $nuevo->cupo) {
-                    $this->fallo('Ese grupo ya no tiene cupo.');
-                }
-            }
-
-            DB::table('inscripciones')->where('id', $id)->update([
-                'grupo_id' => $nuevo->id,
-                'estado'   => 'aceptada',
-            ]);
+            DB::table('inscripciones')->where('id', $id)->update(['estado' => 'aceptada']);
 
             return response()->json(['message' => 'Inscripción aceptada.']);
         });
+    }
+    // Rechaza una solicitud de externo y guarda el motivo en su pago
+    public function rechazar(Request $request, int $id)
+    {
+        $datos = $request->validate(
+            ['motivo' => ['required', 'string', 'max:255']],
+            [
+                'motivo.required' => 'Escribe el motivo del rechazo.',
+                'motivo.max' => 'El motivo no puede pasar de 255 caracteres.',
+            ]
+        );
+
+        return DB::transaction(function () use ($id, $datos) {
+            $inscripcion = DB::table('inscripciones')->where('id', $id)->lockForUpdate()->first();
+
+            if (! $inscripcion) {
+                $this->fallo('La inscripción no existe.', 404);
+            }
+
+            if ($inscripcion->estado !== 'pendiente') {
+                $this->fallo('Esta inscripción ya fue atendida.');
+            }
+
+            $pago = DB::table('pagos')->where('inscripcion_id', $id)->first();
+
+            if (! $pago) {
+                $this->fallo('Solo se pueden rechazar solicitudes con pago (externos).');
+            }
+
+            DB::table('pagos')->where('id', $pago->id)->update(['motivo_rechazo' => $datos['motivo']]);
+            DB::table('inscripciones')->where('id', $id)->update(['estado' => 'rechazada']);
+
+            return response()->json(['message' => 'Inscripción rechazada.']);
+        });
+    }
+
+    // Muestra la imagen del comprobante de una inscripción
+    public function comprobante(int $id)
+    {
+        $pago = DB::table('pagos')->where('inscripcion_id', $id)->first();
+
+        if (! $pago || ! Storage::exists($pago->comprobante_ruta)) {
+            abort(404);
+        }
+
+        return Storage::response($pago->comprobante_ruta, null, ['Cache-Control' => 'private, no-store']);
     }
 
     // Corta el proceso con un mensaje que la pantalla puede mostrar
