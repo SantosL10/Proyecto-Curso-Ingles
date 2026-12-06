@@ -8,7 +8,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-// Controlador de grupos (cada grupo es un nivel con su horario, salón, cupo y docente)
+// Controlador de grupos (cada grupo es un nivel con su horario, salón, cupo y docente).
+// Los grupos de niveles externos pertenecen a un subperiodo; los internos duran todo el periodo.
 class GrupoController extends Controller
 {
     // Todos los grupos, con su docente y cuántos alumnos llevan
@@ -17,11 +18,14 @@ class GrupoController extends Controller
         $grupos = DB::table('grupos')
             ->join('niveles', 'niveles.id', '=', 'grupos.nivel_id')
             ->join('periodos', 'periodos.id', '=', 'grupos.periodo_id')
+            ->leftJoin('subperiodos', 'subperiodos.id', '=', 'grupos.subperiodo_id')
             ->leftJoin('users', 'users.id', '=', 'grupos.docente_id')
             ->select(
                 'grupos.id',
                 'grupos.periodo_id',
                 'periodos.nombre as periodo',
+                'grupos.subperiodo_id',
+                'subperiodos.numero as subperiodo_numero',
                 'grupos.nivel_id',
                 'niveles.clave',
                 'niveles.nombre as nivel',
@@ -42,6 +46,7 @@ class GrupoController extends Controller
             }, 'registrados')
             ->orderByDesc('periodos.fecha_inicio')
             ->orderBy('niveles.tipo')
+            ->orderBy('subperiodos.numero')
             ->orderBy('niveles.orden')
             ->orderBy('grupos.hora_inicio')
             ->orderBy('grupos.salon')
@@ -51,19 +56,23 @@ class GrupoController extends Controller
     }
 
     // Docentes activos. Si mandan periodo y horas, solo los que están libres a esa hora
+    // (y, si mandan subperiodo, solo se toman en cuenta los grupos de ese subperiodo y los del periodo completo)
     public function docentes(Request $request)
     {
         $docentes = User::where('rol', 'docente')->where('activo', true);
 
         if ($request->filled(['periodo_id', 'hora_inicio', 'hora_fin'])) {
-            $ocupados = DB::table('grupos')
+            $subperiodo = $request->filled('subperiodo_id') ? (int) $request->subperiodo_id : null;
+
+            $consulta = DB::table('grupos')
                 ->where('periodo_id', $request->periodo_id)
                 ->where('activo', true)
                 ->whereNotNull('docente_id')
                 ->where('hora_inicio', '<', $request->hora_fin)
                 ->where('hora_fin', '>', $request->hora_inicio)
-                ->when($request->grupo_id, fn ($q) => $q->where('id', '<>', $request->grupo_id))
-                ->pluck('docente_id');
+                ->when($request->grupo_id, fn ($q) => $q->where('id', '<>', $request->grupo_id));
+
+            $ocupados = $this->mismoCalendario($consulta, $subperiodo)->pluck('docente_id');
 
             $docentes->whereNotIn('id', $ocupados);
         }
@@ -75,12 +84,38 @@ class GrupoController extends Controller
     public function store(Request $request)
     {
         $reglas = $this->reglasGrupo($request) + [
-            'periodo_id' => 'required|exists:periodos,id',
-            'nivel_id'   => 'required|exists:niveles,id',
-            'docente_id' => ['nullable', $this->reglaDocente()],
+            'periodo_id'    => 'required|exists:periodos,id',
+            'nivel_id'      => 'required|exists:niveles,id',
+            'subperiodo_id' => 'nullable|integer|exists:subperiodos,id',
+            'docente_id'    => ['nullable', $this->reglaDocente()],
         ];
 
         $datos = $request->validate($reglas, $this->mensajes(), $this->atributos());
+
+        // Los externos llevan subperiodo; los internos duran todo el periodo
+        $nivel = DB::table('niveles')->where('id', $datos['nivel_id'])->first();
+        $subperiodo = null;
+
+        if ($nivel->tipo === 'externo') {
+            if (empty($datos['subperiodo_id'])) {
+                return response()->json(['message' => 'Elige el subperiodo del grupo (Externos 1 o Externos 2).'], 422);
+            }
+
+            $subperiodo = DB::table('subperiodos')
+                ->where('id', $datos['subperiodo_id'])
+                ->where('periodo_id', $datos['periodo_id'])
+                ->first();
+
+            if (! $subperiodo) {
+                return response()->json(['message' => 'El subperiodo elegido no pertenece a ese periodo.'], 422);
+            }
+        }
+
+        $datos['subperiodo_id'] = $subperiodo?->id;
+
+        if ($respuesta = $this->periodoConcluido((int) $datos['periodo_id'], $datos['subperiodo_id'])) {
+            return $respuesta;
+        }
 
         if ($respuesta = $this->salonOcupado($datos)) {
             return $respuesta;
@@ -89,6 +124,7 @@ class GrupoController extends Controller
         if (! empty($datos['docente_id'])) {
             $respuesta = $this->docenteOcupado(
                 (int) $datos['periodo_id'],
+                $datos['subperiodo_id'],
                 (int) $datos['docente_id'],
                 $datos['hora_inicio'],
                 $datos['hora_fin']
@@ -99,21 +135,39 @@ class GrupoController extends Controller
             }
         }
 
-        return response()->json(Grupo::create($datos), 201);
+        $id = DB::table('grupos')->insertGetId([
+            'periodo_id'    => $datos['periodo_id'],
+            'subperiodo_id' => $datos['subperiodo_id'],
+            'nivel_id'      => $datos['nivel_id'],
+            'salon'         => $datos['salon'],
+            'docente_id'    => $datos['docente_id'] ?? null,
+            'hora_inicio'   => $datos['hora_inicio'],
+            'hora_fin'      => $datos['hora_fin'],
+            'cupo'          => $datos['cupo'],
+        ]);
+
+        return response()->json(['id' => $id], 201);
     }
 
-    // Cambia salón, horas y cupo (el periodo y el nivel no se cambian, para no mover alumnos)
+    // Cambia salón, horas y cupo (el periodo, el subperiodo y el nivel no se cambian, para no mover alumnos)
     public function datos(Request $request, Grupo $grupo)
     {
         $datos = $request->validate($this->reglasGrupo($request), $this->mensajes(), $this->atributos());
 
-        if ($respuesta = $this->salonOcupado($datos + ['periodo_id' => $grupo->periodo_id], $grupo->id)) {
+        if ($respuesta = $this->periodoConcluido($grupo->periodo_id, $grupo->subperiodo_id)) {
+            return $respuesta;
+        }
+
+        $propios = $datos + ['periodo_id' => $grupo->periodo_id, 'subperiodo_id' => $grupo->subperiodo_id];
+
+        if ($respuesta = $this->salonOcupado($propios, $grupo->id)) {
             return $respuesta;
         }
 
         if ($grupo->docente_id && $grupo->activo) {
             $respuesta = $this->docenteOcupado(
                 $grupo->periodo_id,
+                $grupo->subperiodo_id,
                 $grupo->docente_id,
                 $datos['hora_inicio'],
                 $datos['hora_fin'],
@@ -151,6 +205,7 @@ class GrupoController extends Controller
         if (! empty($datos['docente_id']) && $grupo->activo) {
             $respuesta = $this->docenteOcupado(
                 $grupo->periodo_id,
+                $grupo->subperiodo_id,
                 (int) $datos['docente_id'],
                 $grupo->hora_inicio,
                 $grupo->hora_fin,
@@ -174,6 +229,7 @@ class GrupoController extends Controller
         if (! $grupo->activo && $grupo->docente_id) {
             $respuesta = $this->docenteOcupado(
                 $grupo->periodo_id,
+                $grupo->subperiodo_id,
                 $grupo->docente_id,
                 $grupo->hora_inicio,
                 $grupo->hora_fin,
@@ -210,16 +266,55 @@ class GrupoController extends Controller
         return Rule::exists('users', 'id')->where('rol', 'docente')->where('activo', true);
     }
 
-    // Revisa que el salón no esté ocupado en ese periodo y horario
+    // Dos grupos coinciden en el calendario si son del mismo subperiodo o si alguno dura todo el periodo.
+    // Un grupo sin subperiodo (interno) choca con todos; uno de Externos 1 no choca con uno de Externos 2.
+    private function mismoCalendario($consulta, ?int $subperiodoId, string $columna = 'subperiodo_id')
+    {
+        if ($subperiodoId) {
+            $consulta->where(function ($q) use ($subperiodoId, $columna) {
+                $q->whereNull($columna)->orWhere($columna, $subperiodoId);
+            });
+        }
+
+        return $consulta;
+    }
+
+    // No se agregan ni se cambian grupos en un periodo o subperiodo concluido
+    private function periodoConcluido(int $periodoId, ?int $subperiodoId)
+    {
+        $periodo = DB::table('periodos')->where('id', $periodoId)->first();
+
+        if ($periodo && $periodo->concluido_at) {
+            return response()->json([
+                'message' => "El periodo {$periodo->nombre} está concluido. Reábrelo en Periodos para agregar o cambiar grupos.",
+            ], 422);
+        }
+
+        if ($subperiodoId) {
+            $sub = DB::table('subperiodos')->where('id', $subperiodoId)->first();
+
+            if ($sub && $sub->concluido_at) {
+                return response()->json([
+                    'message' => "Externos {$sub->numero} ya está concluido. Reábrelo en Periodos para agregar o cambiar grupos.",
+                ], 422);
+            }
+        }
+
+        return null;
+    }
+
+    // Revisa que el salón no esté ocupado en ese periodo, subperiodo y horario
     private function salonOcupado(array $datos, ?int $ignorar = null)
     {
-        $choque = DB::table('grupos')
+        $consulta = DB::table('grupos')
             ->where('periodo_id', $datos['periodo_id'])
             ->where('salon', $datos['salon'])
             ->where('hora_inicio', '<', $datos['hora_fin'])
             ->where('hora_fin', '>', $datos['hora_inicio'])
-            ->when($ignorar, fn ($q) => $q->where('id', '<>', $ignorar))
-            ->first();
+            ->when($ignorar, fn ($q) => $q->where('id', '<>', $ignorar));
+
+        $subperiodo = ! empty($datos['subperiodo_id']) ? (int) $datos['subperiodo_id'] : null;
+        $choque = $this->mismoCalendario($consulta, $subperiodo)->first();
 
         if ($choque) {
             $de = substr($choque->hora_inicio, 0, 5);
@@ -233,10 +328,10 @@ class GrupoController extends Controller
         return null;
     }
 
-    // Revisa que el docente no tenga otro grupo activo a la misma hora en el periodo
-    private function docenteOcupado(int $periodoId, int $docenteId, string $inicio, string $fin, ?int $ignorar = null)
+    // Revisa que el docente no tenga otro grupo activo a la misma hora en el periodo y subperiodo
+    private function docenteOcupado(int $periodoId, ?int $subperiodoId, int $docenteId, string $inicio, string $fin, ?int $ignorar = null)
     {
-        $choque = DB::table('grupos')
+        $consulta = DB::table('grupos')
             ->join('niveles', 'niveles.id', '=', 'grupos.nivel_id')
             ->join('users', 'users.id', '=', 'grupos.docente_id')
             ->where('grupos.periodo_id', $periodoId)
@@ -245,8 +340,9 @@ class GrupoController extends Controller
             ->where('grupos.hora_inicio', '<', $fin)
             ->where('grupos.hora_fin', '>', $inicio)
             ->when($ignorar, fn ($q) => $q->where('grupos.id', '<>', $ignorar))
-            ->select('users.name as docente', 'niveles.clave', 'grupos.hora_inicio', 'grupos.hora_fin')
-            ->first();
+            ->select('users.name as docente', 'niveles.clave', 'grupos.hora_inicio', 'grupos.hora_fin');
+
+        $choque = $this->mismoCalendario($consulta, $subperiodoId, 'grupos.subperiodo_id')->first();
 
         if ($choque) {
             $de = date('g:i A', strtotime($choque->hora_inicio));

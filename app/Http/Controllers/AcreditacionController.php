@@ -3,17 +3,21 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Exceptions\HttpResponseException;
 
 // Asignar nivel: el coordinador registra los niveles que un alumno ya trae de fuera del sistema
 class AcreditacionController extends Controller
 {
+    // Días que dura el plazo para asignar nivel a los internos
+    private const DIAS_ASIGNAR_NIVEL = 14;
 
     // Lista de todas las cuentas de alumno, estén inscritas o no
     public function index()
     {
         $dominio = strtolower(config('cle.dominio_institucional'));
+        $hoy = now()->toDateString();
 
         $alumnos = DB::table('users')
             ->leftJoin('alumnos', 'alumnos.user_id', '=', 'users.id')
@@ -50,7 +54,11 @@ class AcreditacionController extends Controller
         // Niveles por tipo y orden, para buscar el que sigue
         $niveles = DB::table('niveles')->get()->keyBy(fn ($n) => "{$n->tipo}-{$n->orden}");
 
-        $resultado = $alumnos->map(function ($a) use ($dominio, $ultimos, $enCurso, $niveles) {
+        // Plazo para asignar nivel a los internos (2 semanas desde que abre su inscripción)
+        $plazo = $this->plazoAbierto($hoy);
+        $mensajePlazo = $plazo ? null : $this->mensajePlazo($hoy);
+
+        $resultado = $alumnos->map(function ($a) use ($dominio, $ultimos, $enCurso, $niveles, $plazo, $mensajePlazo) {
             $ultimo = $ultimos->get($a->alumno_id);
             $curso = $enCurso->get($a->alumno_id);
             $tipo = str_ends_with(strtolower($a->correo), '@' . $dominio) ? 'interno' : 'externo';
@@ -58,17 +66,32 @@ class AcreditacionController extends Controller
             // Nivel que le toca: el siguiente al último acreditado
             $siguiente = $niveles->get($tipo . '-' . ((int) ($ultimo->orden ?? 0) + 1));
 
+            // ¿Se le puede asignar nivel? No si ya está inscrito; a los internos, solo dentro del plazo
+            $puede = true;
+            $bloqueo = null;
+
+            if ($curso) {
+                $puede = false;
+                $bloqueo = 'Ya está inscrito, no se le puede asignar nivel';
+            } elseif ($tipo === 'interno' && ! $plazo) {
+                $puede = false;
+                $bloqueo = $mensajePlazo;
+            }
+
             return [
-                'id'             => $a->id,
-                'nombre'         => $a->nombre,
-                'correo'         => $a->correo,
-                'tipo'           => $tipo,
-                'numero_control' => $a->numero_control,
-                'semestre'       => $a->semestre,
-                'carrera'        => $a->carrera,
-                'ultimo_nivel'   => $ultimo ? "{$ultimo->clave} · {$ultimo->nombre}" : null,
-                'nivel_actual'   => $siguiente ? "{$siguiente->clave} · {$siguiente->nombre}" : 'Terminó',
-                'inscripcion'    => $curso ? $curso->estado : null,
+                'id'                  => $a->id,
+                'nombre'              => $a->nombre,
+                'correo'              => $a->correo,
+                'tipo'                => $tipo,
+                'numero_control'      => $a->numero_control,
+                'semestre'            => $a->semestre,
+                'carrera'             => $a->carrera,
+                'ultimo_nivel'        => $ultimo ? "{$ultimo->clave} · {$ultimo->nombre}" : null,
+                'nivel_actual'        => $siguiente ? "{$siguiente->clave} · {$siguiente->nombre}" : 'Terminó',
+                'inscripcion'         => $curso ? $curso->estado : null,
+                'puede_asignar_nivel' => $puede,
+                'motivo_bloqueo'      => $bloqueo,
+                'asignar_hasta'       => $tipo === 'interno' && $plazo ? $plazo['hasta'] : null,
             ];
         });
 
@@ -154,6 +177,11 @@ class AcreditacionController extends Controller
                 $this->fallo("Ese nivel es de tipo {$nivel->tipo} y el alumno es {$tipo}.");
             }
 
+            // A los internos solo se les asigna nivel dentro de las 2 semanas desde que abre su inscripción
+            if ($tipo === 'interno' && ! $this->plazoAbierto(now()->toDateString())) {
+                $this->fallo($this->mensajePlazo(now()->toDateString()));
+            }
+
             // Si todavía no tenía registro de alumno, se crea aquí
             $alumno = DB::table('alumnos')->where('user_id', $cuenta->id)->lockForUpdate()->first();
 
@@ -209,6 +237,66 @@ class AcreditacionController extends Controller
                 'message' => "Listo: {$nivel->clave} · {$nivel->nombre} será su siguiente nivel.",
             ]);
         });
+    }
+
+    // Primer y último día del plazo para asignar nivel a los internos de un periodo:
+    // 2 semanas (14 días, contando el primero) desde que abre la inscripción de internos
+    private function ventanaAsignacion(object $periodo): ?array
+    {
+        if ($periodo->insc_internos_inicio) {
+            $desde = Carbon::parse($periodo->insc_internos_inicio);
+
+            return [$desde->toDateString(), $desde->copy()->addDays(self::DIAS_ASIGNAR_NIVEL - 1)->toDateString()];
+        }
+
+        return null;
+
+        // ALTERNATIVA (comentada, por si se necesita): contar las 2 semanas desde que inicia el periodo.
+        // Para usarla, borra el bloque de arriba y descomenta estas líneas:
+        // $desde = Carbon::parse($periodo->fecha_inicio);
+        // return [$desde->toDateString(), $desde->copy()->addDays(self::DIAS_ASIGNAR_NIVEL - 1)->toDateString()];
+    }
+
+    // El plazo que incluye el día de hoy (de un periodo no concluido), o null si no hay
+    private function plazoAbierto(string $hoy): ?array
+    {
+        $periodos = DB::table('periodos')->whereNull('concluido_at')->orderByDesc('fecha_inicio')->get();
+
+        foreach ($periodos as $p) {
+            $ventana = $this->ventanaAsignacion($p);
+
+            if ($ventana && $hoy >= $ventana[0] && $hoy <= $ventana[1]) {
+                return ['periodo' => $p->nombre, 'desde' => $ventana[0], 'hasta' => $ventana[1]];
+            }
+        }
+
+        return null;
+    }
+
+    // Texto que explica por qué hoy no se puede asignar nivel a un interno
+    private function mensajePlazo(string $hoy): string
+    {
+        $ventanas = DB::table('periodos')
+            ->whereNull('concluido_at')
+            ->get()
+            ->map(fn ($p) => $this->ventanaAsignacion($p))
+            ->filter()
+            ->sortBy(fn ($v) => $v[0])
+            ->values();
+
+        $proxima = $ventanas->first(fn ($v) => $v[0] > $hoy);
+
+        if ($proxima) {
+            return 'El plazo para asignar nivel a los internos abre el ' . Carbon::parse($proxima[0])->format('d/m/Y') . '.';
+        }
+
+        $ultima = $ventanas->last();
+
+        if ($ultima) {
+            return 'El plazo para asignar nivel a los internos terminó el ' . Carbon::parse($ultima[1])->format('d/m/Y') . '.';
+        }
+
+        return 'Todavía no hay fechas de inscripción de internos: el plazo para asignar nivel se cuenta desde que abre.';
     }
 
     // Corta el proceso con un mensaje que la pantalla puede mostrar

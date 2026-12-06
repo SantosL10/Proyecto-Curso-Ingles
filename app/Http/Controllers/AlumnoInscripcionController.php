@@ -37,12 +37,8 @@ class AlumnoInscripcionController extends Controller
 
         $hoy = now()->toDateString();
 
-        // Periodo con la inscripción abierta para ese tipo
-        $periodo = DB::table('periodos')
-            ->where("insc_{$tipo}s_inicio", '<=', $hoy)
-            ->where("insc_{$tipo}s_fin", '>=', $hoy)
-            ->orderByDesc('fecha_inicio')
-            ->first();
+        // Periodo con la inscripción abierta; los externos se inscriben a un subperiodo
+        [$periodo, $subperiodo] = $this->inscripcionAbierta($tipo, $hoy);
 
         // Datos del alumno, si ya los había capturado antes
         $alumno = DB::table('alumnos')
@@ -61,6 +57,8 @@ class AlumnoInscripcionController extends Controller
             'correo_institucional' => $institucional,
             'abierto'              => (bool) $periodo,
             'periodo'              => $periodo ? ['id' => $periodo->id, 'nombre' => $periodo->nombre] : null,
+            'subperiodo'           => $subperiodo ? ['id' => $subperiodo->id, 'numero' => $subperiodo->numero] : null,
+            'bloqueo'              => null,
             'correo'               => $usuario->email,
             'nombre'               => $alumno->nombre ?? $usuario->name,
             'control_sugerido'     => $controlSugerido,
@@ -75,19 +73,36 @@ class AlumnoInscripcionController extends Controller
             return response()->json($respuesta);
         }
 
-        // ¿Ya está inscrito en este periodo?
+        // ¿Ya está inscrito en este periodo (interno) o en este subperiodo (externo)?
         if ($alumno) {
-            $respuesta['inscripcion'] = DB::table('inscripciones')
+            $consulta = DB::table('inscripciones')
                 ->join('grupos', 'grupos.id', '=', 'inscripciones.grupo_id')
                 ->join('niveles', 'niveles.id', '=', 'grupos.nivel_id')
                 ->where('inscripciones.alumno_id', $alumno->id)
                 ->where('inscripciones.periodo_id', $periodo->id)
-                ->where('inscripciones.estado', '<>', 'rechazada')
+                ->where('inscripciones.estado', '<>', 'rechazada');
+
+            if ($subperiodo) {
+                $consulta->where('inscripciones.subperiodo_id', $subperiodo->id);
+            }
+
+            $respuesta['inscripcion'] = $consulta
                 ->select(
                     'inscripciones.estado', 'niveles.clave', 'niveles.nombre as nivel',
                     'grupos.salon', 'grupos.hora_inicio', 'grupos.hora_fin'
                 )
                 ->first();
+
+            // Si tiene un curso sin resultado, todavía no puede inscribirse a otro:
+            // su nivel se calcula con lo que ya acreditó
+            if (! $respuesta['inscripcion']) {
+                $pendiente = $this->inscripcionSinResultado($alumno->id);
+
+                if ($pendiente) {
+                    $respuesta['bloqueo'] = $this->mensajeSinResultado($pendiente);
+                    return response()->json($respuesta);
+                }
+            }
         }
 
         // Nivel que le toca: el siguiente al último acreditado (internos y externos cuentan igual)
@@ -108,10 +123,17 @@ class AlumnoInscripcionController extends Controller
 
         // Horarios de ese nivel que todavía tienen lugar (se suman los salones de la misma hora)
         if ($nivel) {
-            $respuesta['horarios'] = DB::table('grupos')
+            $horarios = DB::table('grupos')
                 ->where('periodo_id', $periodo->id)
                 ->where('nivel_id', $nivel->id)
-                ->where('activo', true)
+                ->where('activo', true);
+
+            // Los grupos de externos son de un subperiodo
+            if ($subperiodo) {
+                $horarios->where('subperiodo_id', $subperiodo->id);
+            }
+
+            $respuesta['horarios'] = $horarios
                 ->select(
                     'hora_inicio',
                     'hora_fin',
@@ -125,7 +147,7 @@ class AlumnoInscripcionController extends Controller
 
         return response()->json($respuesta);
     }
-    
+
     // Guarda la inscripción del alumno
     public function guardar(Request $request)
     {
@@ -166,12 +188,8 @@ class AlumnoInscripcionController extends Controller
 
         try {
             return DB::transaction(function () use ($request, $usuario, $tipo, $datos, $hoy, &$ruta) {
-                // 1. Que su inscripción esté abierta
-                $periodo = DB::table('periodos')
-                    ->where("insc_{$tipo}s_inicio", '<=', $hoy)
-                    ->where("insc_{$tipo}s_fin", '>=', $hoy)
-                    ->orderByDesc('fecha_inicio')
-                    ->first();
+                // 1. Que su inscripción esté abierta (el externo, en un subperiodo)
+                [$periodo, $subperiodo] = $this->inscripcionAbierta($tipo, $hoy);
 
                 if (! $periodo) {
                     $this->fallo('Las inscripciones de este tipo no están abiertas por el momento.');
@@ -221,15 +239,27 @@ class AlumnoInscripcionController extends Controller
                     );
                 }
 
-                // 3. Que no esté ya inscrito en este periodo
-                $yaInscrito = DB::table('inscripciones')
+                // 3. Que no esté ya inscrito en este periodo (interno) o subperiodo (externo)
+                $consulta = DB::table('inscripciones')
                     ->where('alumno_id', $alumnoId)
                     ->where('periodo_id', $periodo->id)
-                    ->where('estado', '<>', 'rechazada')
-                    ->exists();
+                    ->where('estado', '<>', 'rechazada');
 
-                if ($yaInscrito) {
-                    $this->fallo('Ya tienes una inscripción en este periodo.');
+                if ($subperiodo) {
+                    $consulta->where('subperiodo_id', $subperiodo->id);
+                }
+
+                if ($consulta->exists()) {
+                    $this->fallo($subperiodo
+                        ? 'Ya tienes una inscripción en este subperiodo.'
+                        : 'Ya tienes una inscripción en este periodo.');
+                }
+
+                // Y que no tenga otro curso sin resultado: su nivel depende de lo que ya acreditó
+                $pendiente = $this->inscripcionSinResultado($alumnoId);
+
+                if ($pendiente) {
+                    $this->fallo($this->mensajeSinResultado($pendiente));
                 }
 
                 // 4. El nivel lo calcula el servidor, no lo que mande el navegador
@@ -248,11 +278,18 @@ class AlumnoInscripcionController extends Controller
                 }
 
                 // 5. Grupo de esa hora con lugar: se llena primero el salón que ya tiene más alumnos
-                $grupos = DB::table('grupos')
+                $consultaGrupos = DB::table('grupos')
                     ->where('periodo_id', $periodo->id)
                     ->where('nivel_id', $nivel->id)
                     ->where('activo', true)
-                    ->where('hora_inicio', $datos['hora_inicio'])
+                    ->where('hora_inicio', $datos['hora_inicio']);
+
+                // Los grupos de externos son de un subperiodo
+                if ($subperiodo) {
+                    $consultaGrupos->where('subperiodo_id', $subperiodo->id);
+                }
+
+                $grupos = $consultaGrupos
                     ->orderBy('salon')
                     ->lockForUpdate()
                     ->get();
@@ -280,10 +317,11 @@ class AlumnoInscripcionController extends Controller
                 $estado = $tipo === 'interno' ? 'aceptada' : 'pendiente';
 
                 $inscripcionId = DB::table('inscripciones')->insertGetId([
-                    'alumno_id'  => $alumnoId,
-                    'grupo_id'   => $elegido->id,
-                    'periodo_id' => $periodo->id,
-                    'estado'     => $estado,
+                    'alumno_id'     => $alumnoId,
+                    'grupo_id'      => $elegido->id,
+                    'periodo_id'    => $periodo->id,
+                    'subperiodo_id' => $subperiodo?->id,
+                    'estado'        => $estado,
                 ]);
 
                 $mensaje = 'Tu inscripción fué aceptada.';
@@ -310,6 +348,60 @@ class AlumnoInscripcionController extends Controller
             }
             throw $e;
         }
+    }
+
+    // Periodo con la inscripción abierta hoy. Para internos es el periodo;
+    // para externos es un subperiodo (se devuelve también su periodo). Un periodo o subperiodo concluido no cuenta.
+    private function inscripcionAbierta(string $tipo, string $hoy): array
+    {
+        if ($tipo === 'interno') {
+            $periodo = DB::table('periodos')
+                ->whereNull('concluido_at')
+                ->where('insc_internos_inicio', '<=', $hoy)
+                ->where('insc_internos_fin', '>=', $hoy)
+                ->orderByDesc('fecha_inicio')
+                ->first();
+
+            return [$periodo, null];
+        }
+
+        $subperiodo = DB::table('subperiodos')
+            ->join('periodos', 'periodos.id', '=', 'subperiodos.periodo_id')
+            ->whereNull('periodos.concluido_at')
+            ->whereNull('subperiodos.concluido_at')
+            ->where('subperiodos.insc_inicio', '<=', $hoy)
+            ->where('subperiodos.insc_fin', '>=', $hoy)
+            ->orderByDesc('periodos.fecha_inicio')
+            ->orderByDesc('subperiodos.numero')
+            ->first(['subperiodos.id', 'subperiodos.numero', 'subperiodos.periodo_id', 'periodos.nombre']);
+
+        if (! $subperiodo) {
+            return [null, null];
+        }
+
+        return [(object) ['id' => $subperiodo->periodo_id, 'nombre' => $subperiodo->nombre], $subperiodo];
+    }
+
+    // Curso del alumno que todavía no tiene resultado (aceptado o pendiente de validar)
+    private function inscripcionSinResultado(int $alumnoId)
+    {
+        return DB::table('inscripciones')
+            ->join('periodos', 'periodos.id', '=', 'inscripciones.periodo_id')
+            ->leftJoin('subperiodos', 'subperiodos.id', '=', 'inscripciones.subperiodo_id')
+            ->where('inscripciones.alumno_id', $alumnoId)
+            ->where('inscripciones.estado', '<>', 'rechazada')
+            ->where('inscripciones.resultado', 'pendiente')
+            ->orderByDesc('inscripciones.id')
+            ->first(['periodos.nombre as periodo', 'subperiodos.numero as subperiodo']);
+    }
+
+    private function mensajeSinResultado($inscripcion): string
+    {
+        $curso = $inscripcion->subperiodo
+            ? "{$inscripcion->periodo} · Externos {$inscripcion->subperiodo}"
+            : $inscripcion->periodo;
+
+        return "Tu inscripción de {$curso} todavía no tiene resultado. Podrás inscribirte cuando tu docente lo registre.";
     }
 
     // Corta el proceso con un mensaje que el formulario puede mostrar

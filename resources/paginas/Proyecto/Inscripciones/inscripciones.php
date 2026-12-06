@@ -61,22 +61,37 @@
                     </div>
 
                     <div class="periodo-bloque">
-                        <h3><span class="chip externo">Externos</span> Registros externos</h3>
+                        <h3><span class="chip externo">Externos</span> Registros externos · 2 subperiodos</h3>
+
+                        <p style="margin: 0 0 4px;"><b>Externos 1</b></p>
                         <div class="form-rejilla">
                             <div class="campo">
-                                <label for="externosDe">Fecha de</label>
-                                <input class="input" type="date" id="externosDe">
+                                <label for="externos1De">Fecha de</label>
+                                <input class="input" type="date" id="externos1De">
                             </div>
                             <div class="campo">
-                                <label for="externosA">Fecha a</label>
-                                <input class="input" type="date" id="externosA">
+                                <label for="externos1A">Fecha a</label>
+                                <input class="input" type="date" id="externos1A">
                             </div>
                         </div>
-                        <p style="margin: 12px 0 0;">Estado: <b id="estadoExternos">-</b></p>
+                        <p style="margin: 8px 0 12px;">Estado: <b id="estadoExternos1">-</b></p>
+
+                        <p style="margin: 0 0 4px;"><b>Externos 2</b></p>
+                        <div class="form-rejilla">
+                            <div class="campo">
+                                <label for="externos2De">Fecha de</label>
+                                <input class="input" type="date" id="externos2De">
+                            </div>
+                            <div class="campo">
+                                <label for="externos2A">Fecha a</label>
+                                <input class="input" type="date" id="externos2A">
+                            </div>
+                        </div>
+                        <p style="margin: 8px 0 0;">Estado: <b id="estadoExternos2">-</b></p>
                     </div>
                 </div>
 
-                <p style="margin: 12px 0 0;"><i class="bi bi-info-circle"></i> Fuera de estas fechas el sistema no permite inscribirse. Sin fechas, la inscripción queda cerrada.</p>
+                <p style="margin: 12px 0 0;"><i class="bi bi-info-circle"></i> Los externos se inscriben por separado a cada subperiodo. Fuera de estas fechas el sistema no permite inscribirse. Sin fechas, la inscripción queda cerrada.</p>
 
                 <div class="form-botones">
                     <button type="button" class="btn btn-verde" id="guardarFechas"><i class="bi bi-check2"></i> Guardar fechas</button>
@@ -89,6 +104,7 @@
         -->
         <div class="herramientas espacio-arriba">
             <div class="buscador"><i class="bi bi-search"></i><input class="input" type="search" id="filtroBuscar" placeholder="Buscar nombre del alumno"></div>
+            <select class="select" id="filtroSubperiodo" aria-label="Subperiodo"><option value="">Subperiodo</option></select>
             <select class="select" id="filtroNivel" aria-label="Nivel"><option value="">Nivel</option></select>
             <select class="select" id="filtroHorario" aria-label="Horario"><option value="">Horario</option></select>
             <select class="select" id="filtroEstado" aria-label="Estado">
@@ -110,9 +126,9 @@
 
             <div id="internos">
             <div class="tabla-caja">
-                <table class="tabla acciones-fijas">
+                <table class="tabla">
                     <thead><tr><th>No. Control</th><th>Nombre</th><th>Carrera</th><th>Sem.</th>
-                    <th>Nivel</th><th>Horario</th><th>Fecha</th><th>Estado</th><th class="centro">Acciones</th></tr></thead>
+                    <th>Nivel</th><th>Horario</th><th>Fecha</th><th>Estado</th></tr></thead>
                     <tbody>
                     </tbody>
                 </table>
@@ -122,7 +138,7 @@
             <div id="externos" hidden>
             <div class="tabla-caja">
                 <table class="tabla acciones-fijas">
-                    <thead><tr><th>Nombre</th><th>Correo</th><th>Ref. Pago</th><th>Nivel</th><th>Horario</th>
+                    <thead><tr><th>Nombre</th><th>Correo</th><th>Ref. Pago</th><th>Subperiodo</th><th>Nivel</th><th>Horario</th>
                     <th>Fecha</th><th>Estado</th><th class="centro">Acciones</th></tr></thead>
                     <tbody>
                     </tbody>
@@ -163,7 +179,7 @@
 </dialog>
 
 <!--
-     COMPROBANTE DE PAGO 
+     COMPROBANTE DE PAGO
 -->
 <dialog class="ventana" id="ventanaComprobante" style="width: min(900px, 94vw); max-width: none;">
     <form>
@@ -176,10 +192,6 @@
 
         <img id="imagenComprobante" alt="Comprobante de pago" style="display: block; max-width: 100%; max-height: 75vh; margin: 0 auto; border-radius: 8px;">
         <p id="sinComprobante" hidden>No se pudo cargar el comprobante.</p>
-        <!--
-        <div class="form-botones">
-            <button type="button" class="btn btn-rosa" data-cerrar><i class="bi bi-x-lg"></i> Cerrar</button>
-        </div>-->
     </form>
 </dialog>
 
@@ -237,8 +249,9 @@
 
     // ---------- Solicitudes ----------
 
-    // Agrega una fila a una tabla, con el botón de ver y, si está pendiente, el de aceptar
-    function agregarFila(cuerpo, textos, inscripcion) {
+    // Agrega una fila a una tabla. Solo los externos llevan acciones:
+    // ver y, si está pendiente, aceptar y rechazar
+    function agregarFila(cuerpo, textos, inscripcion, conAcciones) {
         const fila = document.createElement('tr');
 
         textos.forEach((texto, indice) => {
@@ -255,6 +268,11 @@
 
             fila.appendChild(celda);
         });
+
+        if (!conAcciones) {
+            cuerpo.appendChild(fila);
+            return;
+        }
 
         const acciones = document.createElement('td');
         acciones.className = 'centro';
@@ -281,16 +299,13 @@
             botonAceptar.addEventListener('click', () => abrirDetalle(inscripcion, true));
             grupo.appendChild(botonAceptar);
 
-            // Rechazar: solo externos (los que pagan)
-            if (inscripcion.tipo === 'externo') {
-                const botonRechazar = document.createElement('button');
-                botonRechazar.type = 'button';
-                botonRechazar.className = 'btn-icono';
-                botonRechazar.title = 'Rechazar';
-                botonRechazar.innerHTML = '<i class="bi bi-x-lg"></i>';
-                botonRechazar.addEventListener('click', () => abrirRechazar(inscripcion));
-                grupo.appendChild(botonRechazar);
-            }
+            const botonRechazar = document.createElement('button');
+            botonRechazar.type = 'button';
+            botonRechazar.className = 'btn-icono';
+            botonRechazar.title = 'Rechazar';
+            botonRechazar.innerHTML = '<i class="bi bi-x-lg"></i>';
+            botonRechazar.addEventListener('click', () => abrirRechazar(inscripcion));
+            grupo.appendChild(botonRechazar);
         }
 
         acciones.appendChild(grupo);
@@ -300,12 +315,16 @@
 
     // ---------- Filtros ----------
     const filtroBuscar = document.getElementById('filtroBuscar');
+    const filtroSubperiodo = document.getElementById('filtroSubperiodo');
     const filtroNivel = document.getElementById('filtroNivel');
     const filtroHorario = document.getElementById('filtroHorario');
     const filtroEstado = document.getElementById('filtroEstado');
     let todasInscripciones = [];
 
     const textoHorario = (i) => `${a12(i.hora_inicio)} - ${a12(i.hora_fin)}`;
+
+    // Nombre del subperiodo de una solicitud externa; "-" si no tiene
+    const textoSubperiodo = (i) => i.subperiodo_numero ? `${i.periodo} · Externos ${i.subperiodo_numero}` : '-';
 
     // Llena un select con valores sin repetir, dejando la primera opción (el título)
     function llenarOpciones(select, valores) {
@@ -323,6 +342,7 @@
     }
 
     // Dibuja las dos tablas con las solicitudes que pasan los filtros
+    // (el filtro de subperiodo solo aplica a los externos)
     function pintarTablas() {
         const texto = filtroBuscar.value.trim().toLowerCase();
 
@@ -334,6 +354,7 @@
         todasInscripciones.forEach(i => {
             const nivel = `${i.clave} · ${i.nivel}`;
             const horario = textoHorario(i);
+            const subperiodo = textoSubperiodo(i);
 
             if (texto && !i.nombre.toLowerCase().includes(texto)) return;
             if (filtroNivel.value && nivel !== filtroNivel.value) return;
@@ -344,12 +365,14 @@
                 agregarFila(cuerpoInternos, [
                     i.numero_control || '-', i.nombre, i.carrera || '-', i.semestre || '-',
                     nivel, horario, formatoFecha(i.fecha), mayuscula(i.estado)
-                ], i);
+                ], i, false);
             } else {
+                if (filtroSubperiodo.value && subperiodo !== filtroSubperiodo.value) return;
+
                 agregarFila(cuerpoExternos, [
-                    i.nombre, i.correo, i.referencia || '-',
+                    i.nombre, i.correo, i.referencia || '-', subperiodo,
                     nivel, horario, formatoFecha(i.fecha), mayuscula(i.estado)
-                ], i);
+                ], i, true);
             }
         });
     }
@@ -359,7 +382,8 @@
         const respuesta = await fetch('/inscripciones', { headers: cabeceras });
         todasInscripciones = await respuesta.json();
 
-        //llenarOpciones(filtroNivel, todasInscripciones.map(i => i.nivel));
+        const subperiodos = todasInscripciones.filter(i => i.tipo === 'externo' && i.subperiodo_numero).map(textoSubperiodo).sort();
+        llenarOpciones(filtroSubperiodo, subperiodos);
 
         const porHora = [...todasInscripciones].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio));
         llenarOpciones(filtroHorario, porHora.map(textoHorario));
@@ -368,7 +392,7 @@
     }
 
     filtroBuscar.addEventListener('input', pintarTablas);
-    [filtroNivel, filtroHorario, filtroEstado].forEach(s => s.addEventListener('change', pintarTablas));
+    [filtroSubperiodo, filtroNivel, filtroHorario, filtroEstado].forEach(s => s.addEventListener('change', pintarTablas));
 
     // Llena el filtro de Nivel con todos los niveles, internos primero y por orden
     async function cargarFiltroNiveles() {
@@ -460,8 +484,6 @@
         }
     });
 
-    // ---------- Control de inscripción ----------
-
     // ---------- Rechazar ----------
     const ventanaRechazar = document.getElementById('ventanaRechazar');
     const campoMotivo = document.getElementById('motivo');
@@ -494,36 +516,42 @@
         }
     });
 
+    // ---------- Control de inscripción ----------
     const selPeriodo = document.getElementById('selPeriodo');
     const estadosPeriodo = { proximo: 'Próximo', actual: 'Actual', concluido: 'Concluido' };
+    const textoInscripcion = { sin_configurar: 'Sin configurar', programada: 'Programada', abierta: 'Abierta', cerrada: 'Cerrada' };
+    const camposFechas = ['internosDe', 'internosA', 'externos1De', 'externos1A', 'externos2De', 'externos2A'];
     let periodos = [];
 
     function periodoElegido() {
         return periodos.find(p => String(p.id) === selPeriodo.value);
     }
 
-    // Pone "Abierta" o "Cerrada" en el bloque que corresponda
-    function textoEstado(id, abierta) {
-        const texto = document.getElementById(id);
-        if (abierta) {
-            texto.textContent = 'Abierta';
-        } else {
-            texto.textContent = 'Cerrada';
-        }
-    }
-
-    // Muestra las fechas y el estado del periodo elegido
+    // Muestra las fechas y el estado de inscripción del periodo elegido
     function pintarControl() {
         const p = periodoElegido();
         if (!p) return;
 
+        const [s1, s2] = p.subperiodos;
+
         document.getElementById('internosDe').value = p.insc_internos_inicio || '';
         document.getElementById('internosA').value = p.insc_internos_fin || '';
-        document.getElementById('externosDe').value = p.insc_externos_inicio || '';
-        document.getElementById('externosA').value = p.insc_externos_fin || '';
+        document.getElementById('externos1De').value = s1?.insc_inicio || '';
+        document.getElementById('externos1A').value = s1?.insc_fin || '';
+        document.getElementById('externos2De').value = s2?.insc_inicio || '';
+        document.getElementById('externos2A').value = s2?.insc_fin || '';
 
-        textoEstado('estadoInternos', p.insc_internos_abierta);
-        textoEstado('estadoExternos', p.insc_externos_abierta);
+        document.getElementById('estadoInternos').textContent = textoInscripcion[p.insc_internos];
+        document.getElementById('estadoExternos1').textContent = s1 ? textoInscripcion[s1.inscripcion] : '-';
+        document.getElementById('estadoExternos2').textContent = s2 ? textoInscripcion[s2.inscripcion] : '-';
+
+        // Un periodo concluido no se puede cambiar: hay que reabrirlo en Periodos
+        const bloqueado = !!p.concluido_at;
+        camposFechas.forEach(id => document.getElementById(id).disabled = bloqueado);
+
+        const botonGuardar = document.getElementById('guardarFechas');
+        botonGuardar.disabled = bloqueado;
+        botonGuardar.title = bloqueado ? 'El periodo está concluido. Reábrelo en Periodos para cambiar sus fechas.' : '';
     }
 
     // Trae los periodos, llena el selector y muestra el elegido
@@ -545,7 +573,7 @@
             selPeriodo.value = anterior;
         } else {
             // De entrada: el que tiene inscripción abierta; si no hay, el próximo; si no, el más reciente
-            let elegido = periodos.find(p => p.insc_internos_abierta || p.insc_externos_abierta);
+            let elegido = periodos.find(p => p.insc_internos_abierta || p.subperiodos.some(s => s.insc_abierta));
 
             if (!elegido) {
                 const proximos = periodos.filter(p => p.estado === 'proximo');
@@ -568,7 +596,7 @@
 
     selPeriodo.addEventListener('change', pintarControl);
 
-    // Guardar las 4 fechas del periodo elegido
+    // Guardar las fechas del periodo elegido: internos y las de cada subperiodo de externos
     document.getElementById('guardarFechas').addEventListener('click', async () => {
         const p = periodoElegido();
 
@@ -580,8 +608,10 @@
         const datos = {
             insc_internos_inicio: document.getElementById('internosDe').value,
             insc_internos_fin: document.getElementById('internosA').value,
-            insc_externos_inicio: document.getElementById('externosDe').value,
-            insc_externos_fin: document.getElementById('externosA').value
+            externos1_insc_inicio: document.getElementById('externos1De').value,
+            externos1_insc_fin: document.getElementById('externos1A').value,
+            externos2_insc_inicio: document.getElementById('externos2De').value,
+            externos2_insc_fin: document.getElementById('externos2A').value
         };
 
         const respuesta = await fetch(`/periodos/${p.id}/inscripcion`, {

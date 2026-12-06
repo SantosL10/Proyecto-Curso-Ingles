@@ -10,6 +10,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../../login/css/estilos.css">
     <link rel="icon" href="../../img/logo_its.png">
+
 </head>
 <body>
 <div class="panel">
@@ -60,11 +61,6 @@
                     <tbody id="tablaPeriodos"></tbody>
                 </table>
             </div>
-            <p style="margin: 12px 0 0;">
-                <i class="bi bi-info-circle"></i> Las fechas de inscripción de cada periodo se configuran en
-                <a href="../Inscripciones/inscripciones.php"><b>Inscripciones › Control de inscripción</b></a>.
-            </p>
-
         </section>
     </main>
 </div>
@@ -84,12 +80,35 @@
                 <p style="margin: 4px 0 0; font-size: 13px;">Formato del CLE: S-1 (enero-junio) o S-2 (agosto-diciembre) y el año</p>
             </div>
             <div class="campo">
-                <label for="fechaInicio">Inicio del periodo</label>
+                <label for="fechaInicio">Inicio de clases</label>
                 <input class="input" type="date" id="fechaInicio">
             </div>
             <div class="campo">
-                <label for="fechaFin">Fin del periodo</label>
+                <label for="fechaFin">Fin de clases</label>
                 <input class="input" type="date" id="fechaFin">
+            </div>
+        </div>
+
+        <div class="periodo-bloque" style="margin-top: 12px;">
+            <h3><span class="chip externo">Externos</span> Subperiodos de externos</h3>
+            <p style="margin: 0 0 8px; font-size: 13px;">Al agregar, el sistema divide el periodo a la mitad; puedes ajustar las fechas.</p>
+            <div class="form-rejilla">
+                <div class="campo">
+                    <label for="ext1Inicio">Externos 1 · inicio</label>
+                    <input class="input" type="date" id="ext1Inicio">
+                </div>
+                <div class="campo">
+                    <label for="ext1Fin">Externos 1 · fin</label>
+                    <input class="input" type="date" id="ext1Fin">
+                </div>
+                <div class="campo">
+                    <label for="ext2Inicio">Externos 2 · inicio</label>
+                    <input class="input" type="date" id="ext2Inicio">
+                </div>
+                <div class="campo">
+                    <label for="ext2Fin">Externos 2 · fin</label>
+                    <input class="input" type="date" id="ext2Fin">
+                </div>
             </div>
         </div>
 
@@ -107,26 +126,266 @@
 
 <script>
     const ventana = document.getElementById('ventanaAgregar');
+    const cabeceras = { 'Accept': 'application/json' };
+    let periodos = [];
     let periodoEditando = null;
+    let orden = 0; // 0 = como llega del servidor, 1 = A-Z, -1 = Z-A
+
+    const estados = { proximo: 'Próximo', actual: 'Actual', concluido: 'Concluido' };
+    const textoInscripcion = { sin_configurar: 'Sin configurar', programada: 'Programada', abierta: 'Abierta', cerrada: 'Cerrada' };
+
+    const campoNombre = document.getElementById('nombre');
+    const campoInicio = document.getElementById('fechaInicio');
+    const campoFin = document.getElementById('fechaFin');
+    const ext1Inicio = document.getElementById('ext1Inicio');
+    const ext1Fin = document.getElementById('ext1Fin');
+    const ext2Inicio = document.getElementById('ext2Inicio');
+    const ext2Fin = document.getElementById('ext2Fin');
+
+    // ---------- Fechas ----------
 
     // Convierte 2027-02-01 en 01/02/2027
     function formatoFecha(texto) {
-        const [anio, mes, dia] = texto.split('-');
+        if (!texto) return '-';
+        const [anio, mes, dia] = texto.slice(0, 10).split('-');
         return `${dia}/${mes}/${anio}`;
     }
 
-    // Abre el modal vacío (Agregar) o con los datos del periodo (Editar)
+    function utc(texto) {
+        const [anio, mes, dia] = texto.split('-').map(Number);
+        return Date.UTC(anio, mes - 1, dia);
+    }
+
+    function diasEntre(desde, hasta) {
+        return Math.round((utc(hasta) - utc(desde)) / 86400000);
+    }
+
+    function sumarDias(texto, dias) {
+        return new Date(utc(texto) + dias * 86400000).toISOString().slice(0, 10);
+    }
+
+    // ---------- Piezas de la tabla ----------
+
+    function celda(contenido) {
+        const td = document.createElement('td');
+        if (contenido instanceof Node) {
+            td.appendChild(contenido);
+        } else {
+            td.textContent = contenido;
+        }
+        return td;
+    }
+
+    // Estado en texto simple; "Por concluir" en rojo si ya pasó la fecha de fin y nadie lo ha concluido
+    function textoEstado(item) {
+        const caja = document.createElement('span');
+        caja.textContent = estados[item.estado];
+
+        if (item.por_concluir) {
+            const aviso = document.createElement('span');
+            aviso.className = 'por-concluir';
+            aviso.textContent = 'Por concluir';
+            caja.appendChild(aviso);
+        }
+
+        return caja;
+    }
+
+    function botonAccion(icono, titulo, alHacerClic, apagado) {
+        const boton = document.createElement('button');
+        boton.type = 'button';
+        boton.className = 'btn-icono';
+        boton.title = titulo;
+        boton.innerHTML = `<i class="bi ${icono}"></i>`;
+
+        if (apagado) {
+            boton.disabled = true;
+            boton.style.opacity = '0.35';
+            boton.style.cursor = 'not-allowed';
+        } else {
+            boton.addEventListener('click', alHacerClic);
+        }
+
+        return boton;
+    }
+
+    function celdaAcciones(botones) {
+        const td = document.createElement('td');
+        td.className = 'centro';
+
+        const grupo = document.createElement('div');
+        grupo.style.display = 'flex';
+        grupo.style.justifyContent = 'center';
+        grupo.style.gap = '8px';
+        botones.forEach(b => grupo.appendChild(b));
+
+        td.appendChild(grupo);
+        return td;
+    }
+
+    // Fila del periodo (internos)
+    function filaPeriodo(cuerpo, p) {
+        const concluido = !!p.concluido_at;
+        const fila = document.createElement('tr');
+
+        const nombre = document.createElement('b');
+        nombre.textContent = p.nombre;
+
+        const botonCambio = concluido
+            ? botonAccion('bi-arrow-counterclockwise', 'Reabrir periodo',
+                () => cambiar(`/periodos/${p.id}/reabrir`, `¿Reabrir el periodo ${p.nombre}?`))
+            : botonAccion('bi-check2-circle', 'Concluir periodo',
+                () => cambiar(`/periodos/${p.id}/concluir`,
+                    `¿Concluir el periodo ${p.nombre}?\n\nTambién se concluirán sus dos subperiodos de externos. Todos los alumnos deben tener su resultado.`));
+
+        fila.append(
+            celda(nombre),
+            celda(formatoFecha(p.fecha_inicio)),
+            celda(formatoFecha(p.fecha_fin)),
+            celda(p.inscripcion_configurada ? 'Configurada' : 'Sin configurar'),
+            celda(textoEstado(p)),
+            celdaAcciones([
+                botonAccion('bi-pencil', concluido ? 'Reábrelo para editarlo' : 'Editar', () => abrirVentana(p), concluido),
+                botonCambio
+            ])
+        );
+
+        cuerpo.appendChild(fila);
+    }
+
+    // Fila de un subperiodo de externos
+    function filaSubperiodo(cuerpo, p, s) {
+        const concluido = !!s.concluido_at;
+        const fila = document.createElement('tr');
+        fila.className = 'fila-sub';
+
+        const botonCambio = concluido
+            ? botonAccion('bi-arrow-counterclockwise',
+                p.concluido_at ? 'Reabre primero el periodo' : 'Reabrir subperiodo',
+                () => cambiar(`/subperiodos/${s.id}/reabrir`, `¿Reabrir ${s.nombre}?`),
+                !!p.concluido_at)
+            : botonAccion('bi-check2-circle', 'Concluir subperiodo',
+                () => cambiar(`/subperiodos/${s.id}/concluir`,
+                    `¿Concluir ${s.nombre}?\n\nTodos sus alumnos deben tener su resultado.`));
+
+        fila.append(
+            celda(s.nombre),
+            celda(formatoFecha(s.fecha_inicio)),
+            celda(formatoFecha(s.fecha_fin)),
+            celda(textoInscripcion[s.inscripcion]),
+            celda(textoEstado(s)),
+            celdaAcciones([botonCambio])
+        );
+
+        cuerpo.appendChild(fila);
+    }
+
+    // Concluir o reabrir; si el servidor dice que no se puede, se muestra el motivo
+    async function cambiar(url, confirmacion) {
+        if (!confirm(confirmacion)) return;
+
+        const respuesta = await fetch(url, { method: 'PUT', headers: cabeceras });
+
+        if (respuesta.ok) {
+            cargarPeriodos();
+        } else {
+            const error = await respuesta.json();
+            alert(error.message || 'No se pudo completar la acción');
+        }
+    }
+
+    // ---------- Lista ----------
+
+    // Dibuja la tabla con el buscador y el orden aplicados
+    function pintar() {
+        const texto = document.getElementById('buscarPeriodo').value.trim().toLowerCase();
+        const cuerpo = document.getElementById('tablaPeriodos');
+        cuerpo.innerHTML = '';
+
+        let lista = periodos.filter(p => !texto
+            || p.nombre.toLowerCase().includes(texto)
+            || p.subperiodos.some(s => s.nombre.toLowerCase().includes(texto)));
+
+        if (orden !== 0) {
+            lista = [...lista].sort((a, b) => orden * a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
+        }
+
+        let totalSub = 0;
+
+        lista.forEach(p => {
+            filaPeriodo(cuerpo, p);
+            p.subperiodos.forEach(s => {
+                filaSubperiodo(cuerpo, p, s);
+                totalSub++;
+            });
+        });
+
+        document.getElementById('contadorPeriodos').textContent =
+            `${lista.length} periodos · ${totalSub} subperiodos de externos`;
+    }
+
+    async function cargarPeriodos() {
+        const respuesta = await fetch('/periodos', { headers: cabeceras });
+        periodos = await respuesta.json();
+        pintar();
+    }
+
+    document.getElementById('buscarPeriodo').addEventListener('input', pintar);
+
+    document.getElementById('ordenarNombre').addEventListener('click', () => {
+        orden = orden === 1 ? -1 : 1;
+        pintar();
+    });
+
+    // ---------- Agregar / Editar ----------
+
+    // Pone un valor, salvo que el campo esté bloqueado (subperiodo ya concluido)
+    function poner(campo, valor) {
+        if (!campo.disabled) campo.value = valor;
+    }
+
+    // Propone dividir el periodo a la mitad entre Externos 1 y Externos 2
+    function sugerirSubperiodos() {
+        const inicio = campoInicio.value;
+        const fin = campoFin.value;
+        if (!inicio || !fin || fin < inicio) return;
+
+        const total = diasEntre(inicio, fin) + 1;
+        if (total < 2) return;
+
+        const mitad = Math.floor(total / 2);
+        poner(ext1Inicio, inicio);
+        poner(ext1Fin, sumarDias(inicio, mitad - 1));
+        poner(ext2Inicio, sumarDias(inicio, mitad));
+        poner(ext2Fin, fin);
+    }
+
+    // Abre la ventana vacía (Agregar) o con los datos del periodo (Editar)
     function abrirVentana(p) {
         periodoEditando = p;
         document.querySelector('#ventanaAgregar form').reset();
+        [ext1Inicio, ext1Fin, ext2Inicio, ext2Fin].forEach(c => c.disabled = false);
+
         document.getElementById('tituloVentana').innerHTML = p
             ? '<i class="bi bi-pencil"></i> Editar periodo'
             : '<i class="bi bi-calendar-event"></i> Agregar periodo';
 
         if (p) {
-            document.getElementById('nombre').value = p.nombre;
-            document.getElementById('fechaInicio').value = p.fecha_inicio;
-            document.getElementById('fechaFin').value = p.fecha_fin;
+            campoNombre.value = p.nombre;
+            campoInicio.value = p.fecha_inicio;
+            campoFin.value = p.fecha_fin;
+
+            const [s1, s2] = p.subperiodos;
+            if (s1) {
+                ext1Inicio.value = s1.fecha_inicio;
+                ext1Fin.value = s1.fecha_fin;
+                ext1Inicio.disabled = ext1Fin.disabled = !!s1.concluido_at;
+            }
+            if (s2) {
+                ext2Inicio.value = s2.fecha_inicio;
+                ext2Fin.value = s2.fecha_fin;
+                ext2Inicio.disabled = ext2Fin.disabled = !!s2.concluido_at;
+            }
         }
 
         ventana.showModal();
@@ -136,69 +395,21 @@
     document.getElementById('cerrarAgregar').addEventListener('click', () => ventana.close());
     document.getElementById('cancelarAgregar').addEventListener('click', () => ventana.close());
 
-    // Texto de cada estado del periodo
-    const estados = { proximo: 'Próximo', actual: 'Actual', concluido: 'Concluido' };
-
-    // Cargar la tabla
-    async function cargarPeriodos() {
-        const respuesta = await fetch('/periodos', { headers: { 'Accept': 'application/json' } });
-        const periodos = await respuesta.json();
-        const cuerpo = document.getElementById('tablaPeriodos');
-        cuerpo.innerHTML = '';
-
-        periodos.forEach(p => {
-            const fila = document.createElement('tr');
-
-            let inscripcion = 'Sin configurar';
-            if (p.inscripcion_configurada) {
-                inscripcion = 'Configurada';
-            }
-
-            [
-                p.nombre,
-                formatoFecha(p.fecha_inicio),
-                formatoFecha(p.fecha_fin),
-                inscripcion,
-                estados[p.estado]
-            ].forEach(texto => {
-                const celda = document.createElement('td');
-                celda.textContent = texto;
-                fila.appendChild(celda);
-            });
-
-            const acciones = document.createElement('td');
-            acciones.className = 'centro';
-
-            const grupo = document.createElement('div');
-            grupo.style.display = 'flex';
-            grupo.style.justifyContent = 'center';
-            grupo.style.gap = '8px';
-
-            const botonEditar = document.createElement('button');
-            botonEditar.type = 'button';
-            botonEditar.className = 'btn-icono';
-            botonEditar.title = 'Editar';
-            botonEditar.innerHTML = '<i class="bi bi-pencil"></i>';
-            botonEditar.addEventListener('click', () => abrirVentana(p));
-
-            grupo.appendChild(botonEditar);
-            acciones.appendChild(grupo);
-            fila.appendChild(acciones);
-
-            cuerpo.appendChild(fila);
-        });
-
-        document.getElementById('contadorPeriodos').textContent = periodos.length + ' periodos';
-    }
-
-    cargarPeriodos();
+    // Al agregar, las fechas de los subperiodos se proponen solas
+    [campoInicio, campoFin].forEach(c => c.addEventListener('change', () => {
+        if (!periodoEditando) sugerirSubperiodos();
+    }));
 
     // Guardar (crea o edita según el caso)
     document.getElementById('guardarPeriodo').addEventListener('click', async () => {
         const datos = {
-            nombre: document.getElementById('nombre').value,
-            fecha_inicio: document.getElementById('fechaInicio').value,
-            fecha_fin: document.getElementById('fechaFin').value
+            nombre: campoNombre.value.trim(),
+            fecha_inicio: campoInicio.value,
+            fecha_fin: campoFin.value,
+            externos1_inicio: ext1Inicio.value,
+            externos1_fin: ext1Fin.value,
+            externos2_inicio: ext2Inicio.value,
+            externos2_fin: ext2Fin.value
         };
 
         const url = periodoEditando ? `/periodos/${periodoEditando.id}` : '/periodos';
@@ -221,35 +432,7 @@
         }
     });
 
-    // Buscador
-    document.getElementById('buscarPeriodo').addEventListener('input', (e) => {
-        const texto = e.target.value.toLowerCase();
-        let visibles = 0;
-
-        document.querySelectorAll('#tablaPeriodos tr').forEach(fila => {
-            const coincide = fila.textContent.toLowerCase().includes(texto);
-            fila.style.display = coincide ? '' : 'none';
-            if (coincide) visibles++;
-        });
-
-        document.getElementById('contadorPeriodos').textContent = visibles + ' periodos';
-    });
-
-    // Ordenar por nombre
-    let ordenAscendente = true;
-
-    document.getElementById('ordenarNombre').addEventListener('click', () => {
-        const cuerpo = document.getElementById('tablaPeriodos');
-        const filas = Array.from(cuerpo.querySelectorAll('tr'));
-
-        filas.sort((a, b) => {
-            const resultado = a.cells[0].textContent.localeCompare(b.cells[0].textContent, 'es', { numeric: true });
-            return ordenAscendente ? resultado : -resultado;
-        });
-
-        filas.forEach(fila => cuerpo.appendChild(fila));
-        ordenAscendente = !ordenAscendente;
-    });
+    cargarPeriodos();
 </script>
 <script src="/front/login/sesion.js"></script>
 </body>

@@ -105,6 +105,10 @@
             </select>
         </div>
 
+        <p id="avisoCambio" hidden style="margin: 12px 0 0;">
+            <i class="bi bi-info-circle"></i> <span></span>
+        </p>
+
         <div class="form-botones">
             <button type="button" class="btn btn-borde" data-cerrar>Cancelar</button>
             <button type="button" class="btn btn-verde" id="confirmarNivel"><i class="bi bi-check2"></i> Asignar</button>
@@ -122,6 +126,12 @@
 
     const cabeceras = { 'Accept': 'application/json' };
     const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+    // Convierte 2027-02-01 en 01/02/2027
+    function formatoFecha(texto) {
+        const [anio, mes, dia] = texto.slice(0, 10).split('-');
+        return `${dia}/${mes}/${anio}`;
+    }
 
     // ---------- Lista de alumnos y filtros ----------
     const filtroBuscar = document.getElementById('filtroBuscar');
@@ -148,10 +158,10 @@
         boton.className = 'btn-icono';
         boton.innerHTML = '<i class="bi bi-bar-chart-steps"></i>';
 
-        if (alumno.inscripcion) {
-            // Ya está en un grupo: se deja el botón apagado para que la celda no quede vacía
+        if (!alumno.puede_asignar_nivel) {
+            // Ya inscrito, o fuera del plazo: el botón queda apagado y explica el motivo
             boton.disabled = true;
-            boton.title = 'Ya está inscrito, no se le puede asignar nivel';
+            boton.title = alumno.motivo_bloqueo;
             boton.style.opacity = '0.35';
             boton.style.cursor = 'not-allowed';
         } else {
@@ -221,10 +231,19 @@
     let alumnoElegido = null;
 
     // Abre la ventana con el alumno de la fila y los niveles de su tipo
+    // Abre la ventana con el alumno de la fila y los niveles de su tipo
     function abrirNivel(a) {
         alumnoElegido = a;
         document.getElementById('alumnoElegido').textContent = `${a.nombre} (${a.tipo})`;
         document.getElementById('ultimoNivel').textContent = a.ultimo_nivel || 'Ninguno';
+
+        // A los internos se les avisa hasta cuándo pueden recibir nivel
+        const aviso = document.getElementById('avisoCambio');
+        aviso.hidden = !a.asignar_hasta;
+        if (a.asignar_hasta) {
+            aviso.querySelector('span').textContent =
+                `Se puede asignar nivel a los internos hasta el ${formatoFecha(a.asignar_hasta)} (2 semanas desde que abrió su inscripción).`;
+        }
 
         selNivelAsignar.innerHTML = '';
         nivelesTodos

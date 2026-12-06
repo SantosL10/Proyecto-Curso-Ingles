@@ -17,6 +17,8 @@ class InscripcionController extends Controller
             ->join('alumnos', 'alumnos.id', '=', 'inscripciones.alumno_id')
             ->join('grupos', 'grupos.id', '=', 'inscripciones.grupo_id')
             ->join('niveles', 'niveles.id', '=', 'grupos.nivel_id')
+            ->join('periodos', 'periodos.id', '=', 'inscripciones.periodo_id')
+            ->leftJoin('subperiodos', 'subperiodos.id', '=', 'inscripciones.subperiodo_id')
             ->leftJoin('alumnos_internos', 'alumnos_internos.alumno_id', '=', 'alumnos.id')
             ->leftJoin('carreras', 'carreras.id', '=', 'alumnos_internos.carrera_id')
             ->leftJoin('pagos', 'pagos.inscripcion_id', '=', 'inscripciones.id')
@@ -25,6 +27,8 @@ class InscripcionController extends Controller
                 'inscripciones.estado',
                 'inscripciones.grupo_id',
                 'inscripciones.created_at as fecha',
+                'periodos.nombre as periodo',
+                'subperiodos.numero as subperiodo_numero',
                 'alumnos.nombre',
                 'niveles.tipo',
                 'niveles.clave',
@@ -36,9 +40,9 @@ class InscripcionController extends Controller
                 'alumnos_internos.semestre',
                 'carreras.nombre as carrera',
                 'pagos.referencia',
+                'pagos.motivo_rechazo',
                 'alumnos.correo',
                 'pagos.id as pago_id',
-                'pagos.motivo_rechazo',
             )
             ->orderByDesc('inscripciones.created_at')
             ->get();

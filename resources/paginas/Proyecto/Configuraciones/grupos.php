@@ -42,6 +42,11 @@
                 <option value="interno">Interno</option>
                 <option value="externo">Externo</option>
             </select>
+            <select class="select" id="filtroSubperiodo" aria-label="Subperiodo">
+                <option value="">Todos los subperiodos</option>
+                <option value="1">Externos 1</option>
+                <option value="2">Externos 2</option>
+            </select>
             <button type="button" class="btn btn-amarillo separar" id="abrirAgregar"><i class="bi bi-plus-lg"></i> Agregar grupo</button>
         </div>
 
@@ -55,6 +60,7 @@
                     <thead>
                         <tr>
                             <th>Grupo</th>
+                            <th>Subperiodo</th>
                             <th>Horario</th>
                             <th>Aula</th>
                             <th>Docente</th>
@@ -88,6 +94,10 @@
                     <option value="interno">Interno</option>
                     <option value="externo">Externo</option>
                 </select>
+            </div>
+            <div class="campo completo" id="campoSubperiodo" hidden>
+                <label for="gSubperiodo">Subperiodo</label>
+                <select class="select" id="gSubperiodo"></select>
             </div>
             <div class="campo completo">
                 <label for="gNivel">Nivel</label>
@@ -158,6 +168,7 @@
     const cabeceras = { 'Accept': 'application/json' };
     const filtroPeriodo = document.getElementById('filtroPeriodo');
     const filtroTipo = document.getElementById('filtroTipo');
+    const filtroSubperiodo = document.getElementById('filtroSubperiodo');
     const buscar = document.getElementById('buscarGrupo');
     let grupos = [];
     let periodos = [];
@@ -171,6 +182,12 @@
         const sufijo = h >= 12 ? 'PM' : 'AM';
         const h12 = h % 12 === 0 ? 12 : h % 12;
         return `${h12}:${String(m).padStart(2, '0')} ${sufijo}`;
+    }
+
+    // Convierte 2027-02-01 en 01/02
+    function fechaCorta(texto) {
+        const [, mes, dia] = texto.slice(0, 10).split('-');
+        return `${dia}/${mes}`;
     }
 
     // Llena un select con opciones (sin usar innerHTML)
@@ -224,7 +241,7 @@
         return celda;
     }
 
-    // Pinta la tabla según periodo, tipo y buscador
+    // Pinta la tabla según periodo, tipo, subperiodo y buscador
     function pintarTabla() {
         const texto = buscar.value.toLowerCase();
         const cuerpo = document.getElementById('tablaGrupos');
@@ -233,6 +250,7 @@
         const visibles = grupos.filter(g => {
             if (Number(g.periodo_id) !== Number(filtroPeriodo.value)) return false;
             if (filtroTipo.value && g.tipo !== filtroTipo.value) return false;
+            if (filtroSubperiodo.value && String(g.subperiodo_numero) !== filtroSubperiodo.value) return false;
 
             const linea = `${g.clave} ${g.nivel} ${g.salon} ${g.docente || ''}`.toLowerCase();
             return linea.includes(texto);
@@ -249,6 +267,9 @@
             if (!g.activo) {
                 celdaGrupo.textContent += ' (Inactivo)';
             }
+
+            const celdaSubperiodo = document.createElement('td');
+            celdaSubperiodo.textContent = g.subperiodo_numero ? `Externos ${g.subperiodo_numero}` : '-';
 
             const celdaHorario = document.createElement('td');
             celdaHorario.textContent = `${a12(g.hora_inicio)} - ${a12(g.hora_fin)}`;
@@ -283,7 +304,7 @@
             );
             celdaAcciones.appendChild(grupoBotones);
 
-            fila.append(celdaGrupo, celdaHorario, celdaAula, celdaDocente, celdaInscritos(g), celdaAcciones);
+            fila.append(celdaGrupo, celdaSubperiodo, celdaHorario, celdaAula, celdaDocente, celdaInscritos(g), celdaAcciones);
             cuerpo.appendChild(fila);
         });
 
@@ -328,12 +349,14 @@
 
     filtroPeriodo.addEventListener('change', pintarTabla);
     filtroTipo.addEventListener('change', pintarTabla);
+    filtroSubperiodo.addEventListener('change', pintarTabla);
     buscar.addEventListener('input', pintarTabla);
 
     // ---------- Agregar y editar grupo ----------
     const ventana = document.getElementById('ventanaGrupo');
     const gPeriodo = document.getElementById('gPeriodo');
     const gTipo = document.getElementById('gTipo');
+    const gSubperiodo = document.getElementById('gSubperiodo');
     const gNivel = document.getElementById('gNivel');
     const gHoraInicio = document.getElementById('gHoraInicio');
     const gHoraFin = document.getElementById('gHoraFin');
@@ -352,6 +375,37 @@
     function actualizarNiveles() {
         const delTipo = niveles.filter(n => n.tipo === gTipo.value);
         llenarSelect(gNivel, 'Selecciona el nivel', delTipo, n => `${n.clave} · ${n.nombre}`);
+    }
+
+    // Solo los grupos externos llevan subperiodo: se muestran los del periodo elegido
+    function actualizarSubperiodos() {
+        const externo = gTipo.value === 'externo';
+        document.getElementById('campoSubperiodo').hidden = !externo;
+
+        if (!externo) {
+            gSubperiodo.innerHTML = '';
+            return;
+        }
+
+        const anterior = gSubperiodo.value;
+        const periodo = periodos.find(p => String(p.id) === gPeriodo.value);
+        const subperiodos = periodo ? periodo.subperiodos : [];
+
+        llenarSelect(gSubperiodo, 'Selecciona el subperiodo', subperiodos, s => {
+            const concluido = s.concluido_at ? ' (concluido)' : '';
+            return `Externos ${s.numero} · ${fechaCorta(s.fecha_inicio)} - ${fechaCorta(s.fecha_fin)}${concluido}`;
+        });
+
+        // Un subperiodo concluido no recibe grupos nuevos
+        Array.from(gSubperiodo.options).forEach(opcion => {
+            const sub = subperiodos.find(s => String(s.id) === opcion.value);
+            if (sub && sub.concluido_at) opcion.disabled = true;
+        });
+
+        gSubperiodo.value = anterior;
+        if (gSubperiodo.value !== anterior) {
+            gSubperiodo.value = '';
+        }
     }
 
     // Sugerencias de salón: los de siempre y los que ya existen
@@ -373,6 +427,10 @@
 
         if (gPeriodo.value && gHoraInicio.value && gHoraFin.value) {
             url += `?periodo_id=${gPeriodo.value}&hora_inicio=${gHoraInicio.value}&hora_fin=${gHoraFin.value}`;
+
+            if (gTipo.value === 'externo' && gSubperiodo.value) {
+                url += `&subperiodo_id=${gSubperiodo.value}`;
+            }
         }
 
         const respuesta = await fetch(url, { headers: cabeceras });
@@ -393,13 +451,16 @@
         document.getElementById('formGrupo').reset();
         document.getElementById('tituloVentana').textContent = g ? 'Editar grupo' : 'Agregar grupo';
 
-        llenarSelect(gPeriodo, 'Selecciona el periodo', periodos, p => p.nombre);
+        // Para agregar solo salen los periodos que siguen abiertos
+        llenarSelect(gPeriodo, 'Selecciona el periodo', g ? periodos : periodos.filter(p => !p.concluido_at), p => p.nombre);
         llenarSalones();
 
         if (g) {
             gPeriodo.value = g.periodo_id;
             gTipo.value = g.tipo;
             actualizarNiveles();
+            actualizarSubperiodos();
+            gSubperiodo.value = g.subperiodo_id || '';
             gNivel.value = g.nivel_id;
             gHoraInicio.value = g.hora_inicio.slice(0, 5);
             gHoraFin.value = g.hora_fin.slice(0, 5);
@@ -409,13 +470,15 @@
             gPeriodo.value = filtroPeriodo.value;
             gTipo.value = filtroTipo.value || 'interno';
             actualizarNiveles();
+            actualizarSubperiodos();
             gCupo.value = 30;
             actualizarDocentes();
         }
 
-        // Al editar no se cambian el periodo, el tipo ni el nivel, para no mover alumnos ya inscritos
+        // Al editar no se cambian el periodo, el tipo, el subperiodo ni el nivel, para no mover alumnos ya inscritos
         gPeriodo.disabled = !!g;
         gTipo.disabled = !!g;
+        gSubperiodo.disabled = !!g;
         gNivel.disabled = !!g;
         document.getElementById('campoDocente').hidden = !!g;
 
@@ -428,8 +491,16 @@
     document.getElementById('cerrarGrupo').addEventListener('click', () => ventana.close());
     document.getElementById('cancelarGrupo').addEventListener('click', () => ventana.close());
 
-    gTipo.addEventListener('change', actualizarNiveles);
-    gPeriodo.addEventListener('change', actualizarDocentes);
+    gTipo.addEventListener('change', () => {
+        actualizarNiveles();
+        actualizarSubperiodos();
+        actualizarDocentes();
+    });
+    gPeriodo.addEventListener('change', () => {
+        actualizarSubperiodos();
+        actualizarDocentes();
+    });
+    gSubperiodo.addEventListener('change', actualizarDocentes);
     gHoraInicio.addEventListener('change', actualizarDocentes);
     gHoraFin.addEventListener('change', actualizarDocentes);
 
@@ -450,6 +521,7 @@
         } else {
             datos.periodo_id = gPeriodo.value;
             datos.nivel_id = gNivel.value;
+            datos.subperiodo_id = gTipo.value === 'externo' ? (gSubperiodo.value || null) : null;
             datos.docente_id = gDocente.value || null;
         }
 
@@ -463,6 +535,7 @@
             // Que el grupo nuevo se vea en la tabla
             if (!grupoEditando) {
                 filtroPeriodo.value = gPeriodo.value;
+                filtroSubperiodo.value = '';
                 if (filtroTipo.value && filtroTipo.value !== gTipo.value) {
                     filtroTipo.value = '';
                 }
@@ -478,7 +551,7 @@
         }
     });
 
-    cargarNiveles();    
+    cargarNiveles();
 
     // ---------- Asignar docente ----------
     const ventanaDocente = document.getElementById('ventanaDocente');
@@ -505,10 +578,14 @@
         datos[0].textContent = `${g.clave} · ${g.nivel}`;
         datos[1].textContent = `${a12(g.hora_inicio)} - ${a12(g.hora_fin)}`;
         datos[2].textContent = g.salon;
-        datos[3].textContent = g.periodo;
+        datos[3].textContent = g.subperiodo_numero ? `${g.periodo} · Externos ${g.subperiodo_numero}` : g.periodo;
 
         // Se manda el id del grupo para que su propio docente siga apareciendo en la lista
-        const url = `/docentes?periodo_id=${g.periodo_id}&hora_inicio=${g.hora_inicio.slice(0, 5)}&hora_fin=${g.hora_fin.slice(0, 5)}&grupo_id=${g.id}`;
+        let url = `/docentes?periodo_id=${g.periodo_id}&hora_inicio=${g.hora_inicio.slice(0, 5)}&hora_fin=${g.hora_fin.slice(0, 5)}&grupo_id=${g.id}`;
+        if (g.subperiodo_id) {
+            url += `&subperiodo_id=${g.subperiodo_id}`;
+        }
+
         const respuesta = await fetch(url, { headers: cabeceras });
         const docentes = await respuesta.json();
 

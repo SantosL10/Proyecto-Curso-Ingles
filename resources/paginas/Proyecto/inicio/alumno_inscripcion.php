@@ -144,12 +144,14 @@
         document.querySelectorAll('.solo-externo').forEach(c => c.hidden = esInterno);
     }
 
-    // Muestra el tipo que le corresponde por su correo
+    // Muestra el tipo que le corresponde por su correo y a qué periodo (o subperiodo) se inscribe
     function mostrarTipo() {
+        const d = datos[tipoInicial];
+
         if (tipoInicial === 'interno') {
-            tipo.value = 'Estudiante interno';
+            tipo.value = 'Estudiante interno' + (d.periodo ? ` · ${d.periodo.nombre}` : '');
         } else {
-            tipo.value = 'Estudiante externo';
+            tipo.value = 'Estudiante externo' + (d.subperiodo ? ` · ${d.periodo.nombre} · Externos ${d.subperiodo.numero}` : '');
         }
     }
 
@@ -208,6 +210,11 @@
             bloquear(`Ya estás inscrito en ${i.clave} · ${i.nivel}, salón ${i.salon}, de ${a12(i.hora_inicio)} a ${a12(i.hora_fin)} (${estado}).`);
             return;
         }
+        
+        if (d.bloqueo) {
+            bloquear(d.bloqueo);
+            return;
+        }        
 
         if (!d.nivel) {
             bloquear('No hay más niveles disponibles para ti en este tipo de registro.');
