@@ -10,6 +10,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../../login/css/estilos.css">
     <link rel="icon" href="../../img/logo_its.png">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body>
 <div class="panel">
@@ -45,6 +46,12 @@
             </select>
         </div>
 
+        <!-- Banner de alerta principal de la vista -->
+        <div id="alertaPagina" class="alerta-banner" role="alert">
+            <i id="alertaPaginaIcono" class="bi bi-exclamation-triangle-fill"></i>
+            <span id="alertaPaginaTexto"></span>
+        </div>
+
         <section class="tarjeta">
             <div class="tarjeta-titulo">
                 <h2 id="tituloTabla">Alumnos internos</h2>
@@ -55,23 +62,37 @@
             </div>
 
             <div id="internos">
-            <div class="tabla-caja">
-                <table class="tabla acciones-fijas">
-                    <thead><tr><th>Nombre</th><th>Correo</th><th>Nivel a cursar</th><th>Inscripción</th><th class="centro">Acción</th></tr></thead>
-                    <tbody>
-                    </tbody>
-                </table>
-            </div>
+                <div class="tabla-caja">
+                    <table class="tabla acciones-fijas">
+                        <thead>
+                            <tr>
+                                <th>Nombre</th>
+                                <th>Correo</th>
+                                <th>Nivel a cursar</th>
+                                <th>Inscripción</th>
+                                <th class="centro">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
             </div>
 
             <div id="externos" hidden>
-            <div class="tabla-caja">
-                <table class="tabla acciones-fijas">
-                    <thead><tr><th>Nombre</th><th>Correo</th><th>Nivel a cursar</th><th>Inscripción</th><th class="centro">Acción</th></tr></thead>
-                    <tbody>
-                    </tbody>
-                </table>
-            </div>
+                <div class="tabla-caja">
+                    <table class="tabla acciones-fijas">
+                        <thead>
+                            <tr>
+                                <th>Nombre</th>
+                                <th>Correo</th>
+                                <th>Nivel a cursar</th>
+                                <th>Inscripción</th>
+                                <th class="centro">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
             </div>
         </section>
     </main>
@@ -81,10 +102,16 @@
      ASIGNAR NIVEL
 -->
 <dialog class="ventana" id="ventanaNivel">
-    <form>
+    <form id="formNivel" novalidate>
         <div class="ventana-titulo">
             <h2><i class="bi bi-bar-chart-steps"></i> Asignar nivel</h2>
             <button type="button" class="btn-icono cerrar" data-cerrar title="Cerrar"><i class="bi bi-x-lg"></i></button>
+        </div>
+
+        <!-- Banner dentro del modal -->
+        <div id="alertaModal" class="alerta-banner" role="alert">
+            <i id="alertaModalIcono" class="bi bi-exclamation-triangle-fill"></i>
+            <span id="alertaModalTexto"></span>
         </div>
 
         <div class="resumen">
@@ -126,9 +153,75 @@
 
     const cabeceras = { 'Accept': 'application/json' };
     const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+    const timersBanner = new WeakMap();
+
+    // ---------- Banners ----------
+
+    function pintarBanner(el, iconoEl, textoEl, mensaje, tipo = 'error') {
+        if (timersBanner.has(el)) {
+            clearTimeout(timersBanner.get(el));
+        }
+
+        textoEl.textContent = mensaje;
+        el.classList.remove('alerta-exito', 'visible');
+
+        if (tipo === 'exito') {
+            el.classList.add('alerta-exito');
+            iconoEl.className = 'bi bi-check-circle-fill';
+        } else {
+            iconoEl.className = 'bi bi-exclamation-triangle-fill';
+        }
+
+        void el.offsetWidth;
+        el.classList.add('visible');
+
+        const timer = setTimeout(() => {
+            el.classList.remove('visible', 'alerta-exito');
+        }, 10000);
+
+        timersBanner.set(el, timer);
+    }
+
+    function ocultarBanner(el) {
+        if (timersBanner.has(el)) {
+            clearTimeout(timersBanner.get(el));
+        }
+        el.classList.remove('visible', 'alerta-exito');
+    }
+
+    function mostrarAlertaPagina(mensaje, tipo = 'error') {
+        pintarBanner(
+            document.getElementById('alertaPagina'),
+            document.getElementById('alertaPaginaIcono'),
+            document.getElementById('alertaPaginaTexto'),
+            mensaje,
+            tipo
+        );
+    }
+
+    function mostrarAlertaModal(mensaje, tipo = 'error') {
+        pintarBanner(
+            document.getElementById('alertaModal'),
+            document.getElementById('alertaModalIcono'),
+            document.getElementById('alertaModalTexto'),
+            mensaje,
+            tipo
+        );
+    }
+
+    function extraerMensajeError(errorData, fallback = 'No se pudo asignar el nivel.') {
+        if (errorData && errorData.errors) {
+            const primerCampo = Object.keys(errorData.errors)[0];
+            if (primerCampo && errorData.errors[primerCampo][0]) {
+                return errorData.errors[primerCampo][0];
+            }
+        }
+        return (errorData && (errorData.message || errorData.mensaje)) || fallback;
+    }
 
     // Convierte 2027-02-01 en 01/02/2027
     function formatoFecha(texto) {
+        if (!texto) return '-';
         const [anio, mes, dia] = texto.slice(0, 10).split('-');
         return `${dia}/${mes}/${anio}`;
     }
@@ -140,7 +233,7 @@
     let todosAlumnos = [];
     let nivelesTodos = [];
 
-    // Agrega una fila; el botón de asignar nivel queda apagado si el alumno ya está inscrito
+    // Agrega una fila; el botón de asignar nivel queda apagado si el alumno ya está inscrito o fuera de plazo
     function agregarFila(cuerpo, textos, alumno) {
         const fila = document.createElement('tr');
 
@@ -159,9 +252,8 @@
         boton.innerHTML = '<i class="bi bi-bar-chart-steps"></i>';
 
         if (!alumno.puede_asignar_nivel) {
-            // Ya inscrito, o fuera del plazo: el botón queda apagado y explica el motivo
             boton.disabled = true;
-            boton.title = alumno.motivo_bloqueo;
+            boton.title = alumno.motivo_bloqueo || 'No disponible';
             boton.style.opacity = '0.35';
             boton.style.cursor = 'not-allowed';
         } else {
@@ -198,27 +290,35 @@
 
     // Trae todos los alumnos y dibuja las tablas
     async function cargarAlumnos() {
-        const respuesta = await fetch('/alumnos', { headers: cabeceras });
-        todosAlumnos = await respuesta.json();
-        pintarTablas();
+        try {
+            const respuesta = await fetch('/alumnos', { headers: cabeceras });
+            todosAlumnos = await respuesta.json();
+            pintarTablas();
+        } catch (err) {
+            mostrarAlertaPagina('No se pudieron cargar los alumnos.', 'error');
+        }
     }
 
     // Trae los niveles: llenan el filtro de Nivel y la ventana de asignar
     async function cargarNiveles() {
-        const respuesta = await fetch('/niveles', { headers: cabeceras });
-        nivelesTodos = await respuesta.json();
+        try {
+            const respuesta = await fetch('/niveles', { headers: cabeceras });
+            nivelesTodos = await respuesta.json();
 
-        nivelesTodos.sort((a, b) => {
-            if (a.tipo !== b.tipo) return a.tipo === 'interno' ? -1 : 1;
-            return a.orden - b.orden;
-        });
+            nivelesTodos.sort((a, b) => {
+                if (a.tipo !== b.tipo) return a.tipo === 'interno' ? -1 : 1;
+                return a.orden - b.orden;
+            });
 
-        nivelesTodos.forEach(n => {
-            const opcion = document.createElement('option');
-            opcion.value = `${n.clave} · ${n.nombre}`;
-            opcion.textContent = opcion.value;
-            filtroNivel.appendChild(opcion);
-        });
+            nivelesTodos.forEach(n => {
+                const opcion = document.createElement('option');
+                opcion.value = `${n.clave} · ${n.nombre}`;
+                opcion.textContent = opcion.value;
+                filtroNivel.appendChild(opcion);
+            });
+        } catch (err) {
+            mostrarAlertaPagina('No se pudieron cargar los niveles.', 'error');
+        }
     }
 
     filtroBuscar.addEventListener('input', pintarTablas);
@@ -231,9 +331,10 @@
     let alumnoElegido = null;
 
     // Abre la ventana con el alumno de la fila y los niveles de su tipo
-    // Abre la ventana con el alumno de la fila y los niveles de su tipo
     function abrirNivel(a) {
         alumnoElegido = a;
+        ocultarBanner(document.getElementById('alertaModal'));
+
         document.getElementById('alumnoElegido').textContent = `${a.nombre} (${a.tipo})`;
         document.getElementById('ultimoNivel').textContent = a.ultimo_nivel || 'Ninguno';
 
@@ -242,7 +343,7 @@
         aviso.hidden = !a.asignar_hasta;
         if (a.asignar_hasta) {
             aviso.querySelector('span').textContent =
-                `Se puede asignar nivel a los internos hasta el ${formatoFecha(a.asignar_hasta)} (2 semanas desde que abrió su inscripción).`;
+                `Se puede asignar nivel a los internos hasta el ${formatoFecha(a.asignar_hasta)}.`;
         }
 
         selNivelAsignar.innerHTML = '';
@@ -259,26 +360,50 @@
         ventanaNivel.showModal();
     }
 
-    // Confirmar: acredita los niveles anteriores al elegido
+    // Confirmar: pide confirmación enfrente del dialog y acredita los niveles anteriores al elegido
     document.getElementById('confirmarNivel').addEventListener('click', async () => {
         if (!alumnoElegido) return;
 
-        const respuesta = await fetch(`/alumnos/${alumnoElegido.id}/nivel`, {
-            method: 'POST',
-            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify({ nivel_id: selNivelAsignar.value, origen: selOrigen.value })
+        if (!selNivelAsignar.value) {
+            mostrarAlertaModal('Por favor, seleccione el nivel que va a cursar.', 'error');
+            return;
+        }
+
+        const textoNivelElegido = selNivelAsignar.options[selNivelAsignar.selectedIndex]?.text || 'el nivel elegido';
+
+        const confirmacion = await Swal.fire({
+            target: ventanaNivel,
+            title: `¿Estás seguro que quieres que se cambie al nivel ${textoNivelElegido}?`,
+            text: `Alumno: ${alumnoElegido.nombre}`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Aceptar',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: '#16a34a',
+            cancelButtonColor: '#6c757d'
         });
 
-        const resultado = await respuesta.json();
+        if (!confirmacion.isConfirmed) return;
 
-        if (respuesta.ok) {
-            alert(resultado.message);
-            ventanaNivel.close();
-            alumnoElegido = null;
-            cargarAlumnos();
-        } else {
-            const lista = resultado.errors ? Object.values(resultado.errors).flat().join('\n') : resultado.message;
-            alert(lista || 'No se pudo asignar el nivel');
+        try {
+            const respuesta = await fetch(`/alumnos/${alumnoElegido.id}/nivel`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nivel_id: selNivelAsignar.value, origen: selOrigen.value })
+            });
+
+            const resultado = await respuesta.json();
+
+            if (respuesta.ok) {
+                ventanaNivel.close();
+                alumnoElegido = null;
+                mostrarAlertaPagina(resultado.message || 'Nivel asignado correctamente.', 'exito');
+                cargarAlumnos();
+            } else {
+                mostrarAlertaModal(extraerMensajeError(resultado, 'No se pudo asignar el nivel.'), 'error');
+            }
+        } catch (err) {
+            mostrarAlertaModal('Error de conexión al asignar el nivel.', 'error');
         }
     });
 

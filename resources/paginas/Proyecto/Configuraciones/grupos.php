@@ -10,6 +10,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../../login/css/estilos.css">
     <link rel="icon" href="../../img/logo_its.png">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body>
 <div class="panel">
@@ -50,6 +51,12 @@
             <button type="button" class="btn btn-amarillo separar" id="abrirAgregar"><i class="bi bi-plus-lg"></i> Agregar grupo</button>
         </div>
 
+        <!-- Banner de alerta principal de la vista -->
+        <div id="alertaPagina" class="alerta-banner" role="alert">
+            <i id="alertaPaginaIcono" class="bi bi-exclamation-triangle-fill"></i>
+            <span id="alertaPaginaTexto"></span>
+        </div>
+
         <section class="tarjeta">
             <div class="tarjeta-titulo">
                 <h2>Grupos</h2>
@@ -77,10 +84,16 @@
 
 <!-- Ventana para AGREGAR / EDITAR GRUPO -->
 <dialog class="ventana" id="ventanaGrupo">
-    <form id="formGrupo">
+    <form id="formGrupo" novalidate>
         <div class="ventana-titulo">
             <h2 id="tituloVentana">Agregar grupo</h2>
             <button type="button" class="btn-icono cerrar" id="cerrarGrupo" title="Cerrar"><i class="bi bi-x-lg"></i></button>
+        </div>
+
+        <!-- Banner dentro del modal de Grupo -->
+        <div id="alertaModalGrupo" class="alerta-banner" role="alert">
+            <i id="alertaModalGrupoIcono" class="bi bi-exclamation-triangle-fill"></i>
+            <span id="alertaModalGrupoTexto"></span>
         </div>
 
         <div class="form-rejilla">
@@ -135,10 +148,16 @@
 
 <!-- Ventana para ASIGNAR DOCENTE -->
 <dialog class="ventana" id="ventanaDocente">
-    <form>
+    <form id="formDocente" novalidate>
         <div class="ventana-titulo">
             <h2>Asignar docente</h2>
             <button type="button" class="btn-icono cerrar" id="cerrarDocente" title="Cerrar"><i class="bi bi-x-lg"></i></button>
+        </div>
+
+        <!-- Banner dentro del modal de Docente -->
+        <div id="alertaModalDocente" class="alerta-banner" role="alert">
+            <i id="alertaModalDocenteIcono" class="bi bi-exclamation-triangle-fill"></i>
+            <span id="alertaModalDocenteTexto"></span>
         </div>
 
         <div class="resumen">
@@ -154,8 +173,6 @@
             <small class="ayuda">Solo aparecen los docentes que no tienen otro grupo a esta hora en el periodo.</small>
         </div>
 
-        <p id="errorDocente" hidden style="margin: 12px 0 0; padding: 12px 16px; border-radius: 8px; background: #fcefee; color: #8a2f22;"></p>
-
         <div class="form-botones">
             <button type="button" class="btn btn-borde" id="quitarDocente" style="margin-right: auto; color: #8a2f22;">Quitar docente</button>
             <button type="button" class="btn btn-rosa" id="cancelarDocente"><i class="bi bi-x-lg"></i> Cancelar</button>
@@ -170,11 +187,88 @@
     const filtroTipo = document.getElementById('filtroTipo');
     const filtroSubperiodo = document.getElementById('filtroSubperiodo');
     const buscar = document.getElementById('buscarGrupo');
+    const timersBanner = new WeakMap();
     let grupos = [];
     let periodos = [];
 
     // Cada botón de la tabla llama a la función que se registre aquí con su nombre
     const acciones = {};
+
+    // ---------- Banners ----------
+
+    function pintarBanner(el, iconoEl, textoEl, mensaje, tipo = 'error') {
+        if (timersBanner.has(el)) {
+            clearTimeout(timersBanner.get(el));
+        }
+
+        textoEl.textContent = mensaje;
+        el.classList.remove('alerta-exito', 'visible');
+
+        if (tipo === 'exito') {
+            el.classList.add('alerta-exito');
+            iconoEl.className = 'bi bi-check-circle-fill';
+        } else {
+            iconoEl.className = 'bi bi-exclamation-triangle-fill';
+        }
+
+        void el.offsetWidth;
+        el.classList.add('visible');
+
+        const timer = setTimeout(() => {
+            el.classList.remove('visible', 'alerta-exito');
+        }, 10000);
+
+        timersBanner.set(el, timer);
+    }
+
+    function ocultarBanner(el) {
+        if (timersBanner.has(el)) {
+            clearTimeout(timersBanner.get(el));
+        }
+        el.classList.remove('visible', 'alerta-exito');
+    }
+
+    function mostrarAlertaPagina(mensaje, tipo = 'error') {
+        pintarBanner(
+            document.getElementById('alertaPagina'),
+            document.getElementById('alertaPaginaIcono'),
+            document.getElementById('alertaPaginaTexto'),
+            mensaje,
+            tipo
+        );
+    }
+
+    function mostrarAlertaModalGrupo(mensaje, tipo = 'error') {
+        pintarBanner(
+            document.getElementById('alertaModalGrupo'),
+            document.getElementById('alertaModalGrupoIcono'),
+            document.getElementById('alertaModalGrupoTexto'),
+            mensaje,
+            tipo
+        );
+    }
+
+    function mostrarAlertaModalDocente(mensaje, tipo = 'error') {
+        pintarBanner(
+            document.getElementById('alertaModalDocente'),
+            document.getElementById('alertaModalDocenteIcono'),
+            document.getElementById('alertaModalDocenteTexto'),
+            mensaje,
+            tipo
+        );
+    }
+
+    function extraerMensajeError(errorData, fallback = 'No se pudo completar la acción.') {
+        if (errorData && errorData.errors) {
+            const primerCampo = Object.keys(errorData.errors)[0];
+            if (primerCampo && errorData.errors[primerCampo][0]) {
+                return errorData.errors[primerCampo][0];
+            }
+        }
+        return (errorData && (errorData.message || errorData.mensaje)) || fallback;
+    }
+
+    // ---------- Utilidades ----------
 
     // Convierte 13:30 (o 13:30:00) en 1:30 PM
     function a12(texto) {
@@ -311,7 +405,6 @@
         document.getElementById('contadorGrupos').textContent = `${visibles.length} grupos · ${sinDocente} sin docente`;
     }
 
-
     // Un solo escuchador para todos los botones de la tabla
     document.getElementById('tablaGrupos').addEventListener('click', e => {
         const clic = e.target.closest('button[data-accion]');
@@ -326,22 +419,30 @@
     });
 
     async function cargarGrupos() {
-        const respuesta = await fetch('/grupos', { headers: cabeceras });
-        grupos = await respuesta.json();
-        pintarTabla();
+        try {
+            const respuesta = await fetch('/grupos', { headers: cabeceras });
+            grupos = await respuesta.json();
+            pintarTabla();
+        } catch (err) {
+            mostrarAlertaPagina('No se pudieron cargar los grupos.', 'error');
+        }
     }
 
     // Carga inicial: periodos (filtro) y grupos (tabla)
     async function iniciar() {
-        const respuesta = await fetch('/periodos', { headers: cabeceras });
-        periodos = await respuesta.json();
+        try {
+            const respuesta = await fetch('/periodos', { headers: cabeceras });
+            periodos = await respuesta.json();
 
-        llenarSelect(filtroPeriodo, 'Periodo', periodos, p => p.nombre);
-        if (periodos.length) {
-            filtroPeriodo.value = periodos[0].id; // el más reciente
+            llenarSelect(filtroPeriodo, 'Periodo', periodos, p => p.nombre);
+            if (periodos.length) {
+                filtroPeriodo.value = periodos[0].id; // el más reciente
+            }
+
+            await cargarGrupos();
+        } catch (err) {
+            mostrarAlertaPagina('Error al cargar los datos iniciales.', 'error');
         }
-
-        await cargarGrupos();
     }
 
     iniciar();
@@ -366,8 +467,12 @@
     let grupoEditando = null;
 
     async function cargarNiveles() {
-        const respuesta = await fetch('/niveles', { headers: cabeceras });
-        niveles = await respuesta.json();
+        try {
+            const respuesta = await fetch('/niveles', { headers: cabeceras });
+            niveles = await respuesta.json();
+        } catch (err) {
+            mostrarAlertaPagina('No se pudieron cargar los niveles.', 'error');
+        }
     }
 
     // Solo los niveles del tipo elegido
@@ -448,6 +553,7 @@
     function abrirVentana(g) {
         grupoEditando = g;
         document.getElementById('formGrupo').reset();
+        ocultarBanner(document.getElementById('alertaModalGrupo'));
         document.getElementById('tituloVentana').textContent = g ? 'Editar grupo' : 'Agregar grupo';
 
         // Para agregar solo salen los periodos que siguen abiertos
@@ -503,8 +609,35 @@
     gHoraInicio.addEventListener('change', actualizarDocentes);
     gHoraFin.addEventListener('change', actualizarDocentes);
 
-    // Guardar: crea o edita según el caso
+    // Guardar: crea o edita según el caso (directo con banners)
     document.getElementById('guardarGrupo').addEventListener('click', async () => {
+        if (!grupoEditando) {
+            if (!gPeriodo.value) {
+                mostrarAlertaModalGrupo('Por favor, seleccione el periodo.', 'error');
+                return;
+            }
+            if (gTipo.value === 'externo' && !gSubperiodo.value) {
+                mostrarAlertaModalGrupo('Por favor, seleccione el subperiodo.', 'error');
+                return;
+            }
+            if (!gNivel.value) {
+                mostrarAlertaModalGrupo('Por favor, seleccione el nivel.', 'error');
+                return;
+            }
+        }
+        if (!gHoraInicio.value || !gHoraFin.value) {
+            mostrarAlertaModalGrupo('Por favor, especifique la hora de inicio y de fin.', 'error');
+            return;
+        }
+        if (!gSalon.value.trim()) {
+            mostrarAlertaModalGrupo('Por favor, especifique el salón.', 'error');
+            return;
+        }
+        if (!gCupo.value) {
+            mostrarAlertaModalGrupo('Por favor, especifique el cupo.', 'error');
+            return;
+        }
+
         let url = '/grupos';
         let metodo = 'POST';
         let datos = {
@@ -524,29 +657,34 @@
             datos.docente_id = gDocente.value || null;
         }
 
-        const respuesta = await fetch(url, {
-            method: metodo,
-            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify(datos)
-        });
+        try {
+            const respuesta = await fetch(url, {
+                method: metodo,
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify(datos)
+            });
 
-        if (respuesta.ok) {
-            // Que el grupo nuevo se vea en la tabla
-            if (!grupoEditando) {
-                filtroPeriodo.value = gPeriodo.value;
-                filtroSubperiodo.value = '';
-                if (filtroTipo.value && filtroTipo.value !== gTipo.value) {
-                    filtroTipo.value = '';
+            const resultado = await respuesta.json();
+
+            if (respuesta.ok) {
+                // Que el grupo nuevo se vea en la tabla
+                if (!grupoEditando) {
+                    filtroPeriodo.value = gPeriodo.value;
+                    filtroSubperiodo.value = '';
+                    if (filtroTipo.value && filtroTipo.value !== gTipo.value) {
+                        filtroTipo.value = '';
+                    }
                 }
-            }
 
-            ventana.close();
-            grupoEditando = null;
-            cargarGrupos();
-        } else {
-            const error = await respuesta.json();
-            const lista = error.errors ? Object.values(error.errors).flat().join('\n') : error.message;
-            alert(lista || 'No se pudo guardar');
+                ventana.close();
+                grupoEditando = null;
+                mostrarAlertaPagina(resultado.message || 'Grupo guardado correctamente.', 'exito');
+                cargarGrupos();
+            } else {
+                mostrarAlertaModalGrupo(extraerMensajeError(resultado, 'No se pudo guardar.'), 'error');
+            }
+        } catch (err) {
+            mostrarAlertaModalGrupo('Error de conexión al guardar el grupo.', 'error');
         }
     });
 
@@ -555,23 +693,12 @@
     // ---------- Asignar docente ----------
     const ventanaDocente = document.getElementById('ventanaDocente');
     const selDocente = document.getElementById('selDocente');
-    const errorDocente = document.getElementById('errorDocente');
     let grupoDocente = null;
-
-    // Muestra (o esconde, si va vacío) el error dentro del modal
-    function mostrarError(texto) {
-        if (texto) {
-            errorDocente.textContent = texto;
-            errorDocente.hidden = false;
-        } else {
-            errorDocente.hidden = true;
-        }
-    }
 
     // Abre el modal con los datos del grupo y los docentes libres a esa hora
     async function abrirDocente(g) {
         grupoDocente = g;
-        mostrarError('');
+        ocultarBanner(document.getElementById('alertaModalDocente'));
 
         const datos = ventanaDocente.querySelectorAll('.resumen b');
         datos[0].textContent = `${g.clave} · ${g.nivel}`;
@@ -597,24 +724,29 @@
         ventanaDocente.showModal();
     }
 
-    // Asigna el docente (o lo quita, si va null)
+    // Asigna el docente (o lo quita, si va null) directo con banners
     async function enviarDocente(docenteId) {
-        mostrarError('');
+        ocultarBanner(document.getElementById('alertaModalDocente'));
 
-        const respuesta = await fetch(`/grupos/${grupoDocente.id}`, {
-            method: 'PUT',
-            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify({ docente_id: docenteId })
-        });
+        try {
+            const respuesta = await fetch(`/grupos/${grupoDocente.id}`, {
+                method: 'PUT',
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify({ docente_id: docenteId })
+            });
 
-        if (respuesta.ok) {
-            ventanaDocente.close();
-            grupoDocente = null;
-            cargarGrupos();
-        } else {
-            const error = await respuesta.json();
-            const lista = error.errors ? Object.values(error.errors).flat().join('\n') : error.message;
-            mostrarError(lista || 'No se pudo guardar');
+            const resultado = await respuesta.json();
+
+            if (respuesta.ok) {
+                ventanaDocente.close();
+                grupoDocente = null;
+                mostrarAlertaPagina(resultado.message || 'Docente actualizado correctamente.', 'exito');
+                cargarGrupos();
+            } else {
+                mostrarAlertaModalDocente(extraerMensajeError(resultado, 'No se pudo guardar.'), 'error');
+            }
+        } catch (err) {
+            mostrarAlertaModalDocente('Error de conexión al asignar docente.', 'error');
         }
     }
 
@@ -626,34 +758,49 @@
 
     document.getElementById('guardarDocente').addEventListener('click', () => {
         if (!selDocente.value) {
-            mostrarError('Selecciona un docente, o usa "Quitar docente".');
+            mostrarAlertaModalDocente('Selecciona un docente, o usa "Quitar docente".', 'error');
             return;
         }
 
         enviarDocente(selDocente.value);
     });
 
-    // ---------- Activar o desactivar ----------
+    // ---------- Activar (directo) o desactivar (con SweetAlert2) ----------
     acciones.estado = async g => {
-        let accion = 'desactivar';
-        if (!g.activo) {
-            accion = 'activar';
+        if (g.activo) {
+            const detalle = Number(g.registrados) > 0
+                ? `Vas a desactivar el grupo ${g.clave} de ${a12(g.hora_inicio)} (salón ${g.salon}). Tiene ${g.registrados} inscritos: se quedan en el grupo, pero ya no recibirá inscripciones nuevas.`
+                : `Vas a desactivar el grupo ${g.clave} de ${a12(g.hora_inicio)} (salón ${g.salon}).`;
+
+            const confirmacion = await Swal.fire({
+                title: '¿Estás seguro que quieres desactivar esto?',
+                text: detalle,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Aceptar',
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: '#ea580c',
+                cancelButtonColor: '#6c757d'
+            });
+
+            if (!confirmacion.isConfirmed) return;
         }
 
-        let aviso = `¿Quieres ${accion} el grupo ${g.clave} de ${a12(g.hora_inicio)} (salón ${g.salon})?`;
-        if (g.activo && Number(g.registrados) > 0) {
-            aviso += `\n\nTiene ${g.registrados} inscritos: se quedan en el grupo, pero ya no recibirá inscripciones nuevas.`;
-        }
+        try {
+            const respuesta = await fetch(`/grupos/${g.id}/activo`, { method: 'PATCH', headers: cabeceras });
+            const resultado = await respuesta.json();
 
-        if (!confirm(aviso)) return;
-
-        const respuesta = await fetch(`/grupos/${g.id}/activo`, { method: 'PATCH', headers: cabeceras });
-
-        if (respuesta.ok) {
-            cargarGrupos();
-        } else {
-            const error = await respuesta.json();
-            alert(error.message || 'No se pudo cambiar el estado');
+            if (respuesta.ok) {
+                mostrarAlertaPagina(
+                    resultado.message || `Grupo ${g.activo ? 'desactivado' : 'activado'} correctamente.`,
+                    'exito'
+                );
+                cargarGrupos();
+            } else {
+                mostrarAlertaPagina(extraerMensajeError(resultado, 'No se pudo cambiar el estado.'), 'error');
+            }
+        } catch (err) {
+            mostrarAlertaPagina('Error de conexión al cambiar el estado del grupo.', 'error');
         }
     };
 </script>

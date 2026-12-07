@@ -94,8 +94,8 @@ class DocenteController extends Controller
         $datos = $request->validate(
             ['resultado' => ['required', 'in:pendiente,acreditado,no_acreditado']],
             [
-                'resultado.required' => 'Elige el resultado.',
-                'resultado.in'       => 'El resultado no es válido.',
+                'resultado.required' => 'Por favor, seleccione un resultado.',
+                'resultado.in'       => 'El resultado seleccionado no es válido.',
             ]
         );
 
@@ -129,7 +129,7 @@ class DocenteController extends Controller
             }
 
             if ($insc->resultado === $datos['resultado']) {
-                return response()->json(['message' => 'Resultado guardado.']);
+                return response()->json(['message' => 'Resultado guardado correctamente.']);
             }
 
             // Para corregir un resultado ya marcado, el alumno no debe haberse inscrito después a otro curso
@@ -162,7 +162,7 @@ class DocenteController extends Controller
                     ->delete();
             }
 
-            return response()->json(['message' => 'Resultado guardado.']);
+            return response()->json(['message' => 'Resultado guardado correctamente.']);
         });
     }
 

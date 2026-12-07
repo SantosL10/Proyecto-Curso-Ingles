@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 abstract class Controller
 {
     // Mensajes de validación en español
+    /*
     protected function mensajes(): array
     {
         return [
@@ -65,5 +66,5 @@ abstract class Controller
             'referencia_pago' => 'referencia de pago',
             'comprobante'     => 'comprobante de pago',
         ];
-    }
+    }*/
 }

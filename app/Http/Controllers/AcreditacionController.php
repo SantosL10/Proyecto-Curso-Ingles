@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Http\Exceptions\HttpResponseException;
 
 // Asignar nivel: el coordinador registra los niveles que un alumno ya trae de fuera del sistema
 class AcreditacionController extends Controller
@@ -149,10 +149,11 @@ class AcreditacionController extends Controller
                 'origen'   => ['required', 'in:examen,carga_inicial'],
             ],
             [
-                'nivel_id.required' => 'Elige el nivel.',
+                'nivel_id.required' => 'Por favor, seleccione un nivel.',
+                'nivel_id.integer'  => 'El nivel elegido no es válido.',
                 'nivel_id.exists'   => 'El nivel elegido no existe.',
-                'origen.required'   => 'Elige el origen.',
-                'origen.in'         => 'El origen no es válido.',
+                'origen.required'   => 'Por favor, seleccione el origen.',
+                'origen.in'         => 'El origen seleccionado no es válido.',
             ]
         );
 
@@ -165,6 +166,10 @@ class AcreditacionController extends Controller
 
             if (! $cuenta) {
                 $this->fallo('La cuenta del alumno no existe.', 404);
+            }
+
+            if (! $cuenta->activo) {
+                $this->fallo('La cuenta del alumno está inactiva.');
             }
 
             $nivel = DB::table('niveles')->where('id', $datos['nivel_id'])->first();

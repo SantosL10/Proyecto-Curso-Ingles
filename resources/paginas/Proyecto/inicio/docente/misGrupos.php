@@ -10,6 +10,20 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../../../login/css/estilos.css">
     <link rel="icon" href="../../../img/logo_its.png">
+    <style>
+        dialog .alerta-banner {
+            position: relative;
+            top: auto;
+            left: auto;
+            transform: none;
+            margin: 12px 0 0;
+            width: 100%;
+            max-width: none;
+        }
+        .swal2-container {
+            z-index: 2000;
+        }
+    </style>
 </head>
 <body>
 <div class="panel">
@@ -25,6 +39,12 @@
             <h1>Instituto Tecnológico Superior de Ciudad Constitución</h1>
             <div class="usuario"><span id="nombreUsuario"></span><div class="avatar"><i class="bi bi-person"></i></div></div>
         </header>
+
+        <!-- Banner de alerta principal de la vista -->
+        <div id="alertaPagina" class="alerta-banner" role="alert">
+            <i id="alertaPaginaIcono" class="bi bi-exclamation-triangle-fill"></i>
+            <span id="alertaPaginaTexto"></span>
+        </div>
 
         <section class="tarjeta">
             <div class="tarjeta-titulo">
@@ -62,6 +82,12 @@
             <button type="button" class="btn-icono cerrar" data-cerrar title="Cerrar"><i class="bi bi-x-lg"></i></button>
         </div>
 
+        <!-- Banner de alerta dentro del modal -->
+        <div id="alertaModal" class="alerta-banner" role="alert">
+            <i id="alertaModalIcono" class="bi bi-exclamation-triangle-fill"></i>
+            <span id="alertaModalTexto"></span>
+        </div>
+
         <div class="resumen">
             <div><span>Grupo</span><b></b></div>
             <div><span>Horario</span><b></b></div>
@@ -94,12 +120,82 @@
     </form>
 </dialog>
 
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
     const cabeceras = { 'Accept': 'application/json' };
     const estadosResultado = { pendiente: 'Pendiente', acreditado: 'Acreditado', no_acreditado: 'No acreditado' };
     const ventana = document.getElementById('ventanaAlumnos');
+    const timersBanner = new WeakMap();
     let grupos = [];
     let grupoAbierto = null;
+
+    // ---------- Banners y alertas ----------
+
+    function mostrarAlertaEn(prefijo, mensaje, tipo = 'error') {
+        const el = document.getElementById(`alerta${prefijo}`);
+        const iconoEl = document.getElementById(`alerta${prefijo}Icono`);
+        const textoEl = document.getElementById(`alerta${prefijo}Texto`);
+
+        if (timersBanner.has(el)) {
+            clearTimeout(timersBanner.get(el));
+        }
+
+        textoEl.textContent = mensaje;
+        el.classList.remove('alerta-exito', 'visible');
+
+        if (tipo === 'exito') {
+            el.classList.add('alerta-exito');
+            iconoEl.className = 'bi bi-check-circle-fill';
+        } else {
+            iconoEl.className = 'bi bi-exclamation-triangle-fill';
+        }
+
+        void el.offsetWidth;
+        el.classList.add('visible');
+
+        const timer = setTimeout(() => {
+            el.classList.remove('visible', 'alerta-exito');
+        }, 10000);
+
+        timersBanner.set(el, timer);
+    }
+
+    function mostrarAlertaPagina(mensaje, tipo = 'error') {
+        mostrarAlertaEn('Pagina', mensaje, tipo);
+    }
+
+    function mostrarAlertaModal(mensaje, tipo = 'error') {
+        mostrarAlertaEn('Modal', mensaje, tipo);
+    }
+
+    function extraerMensajeError(errorData, respaldo) {
+        if (errorData && errorData.errors) {
+            const primerCampo = Object.keys(errorData.errors)[0];
+            if (primerCampo && errorData.errors[primerCampo][0]) {
+                return errorData.errors[primerCampo][0];
+            }
+        }
+        return (errorData && (errorData.message || errorData.mensaje)) || respaldo;
+    }
+
+    // Muestra el error del servidor, sea de validación o de regla
+    async function mostrarError(respuesta, respaldo, destino = 'pagina') {
+        try {
+            const error = await respuesta.json();
+            const mensaje = extraerMensajeError(error, respaldo);
+            if (destino === 'modal') {
+                mostrarAlertaModal(mensaje, 'error');
+            } else {
+                mostrarAlertaPagina(mensaje, 'error');
+            }
+        } catch {
+            if (destino === 'modal') {
+                mostrarAlertaModal(respaldo, 'error');
+            } else {
+                mostrarAlertaPagina(respaldo, 'error');
+            }
+        }
+    }
 
     // Convierte 13:30 (o 13:30:00) en 1:30 PM
     function a12(texto) {
@@ -156,13 +252,6 @@
         return td;
     }
 
-    // Muestra el error del servidor, sea de validación o de regla
-    async function mostrarError(respuesta, respaldo) {
-        const error = await respuesta.json();
-        const lista = error.errors ? Object.values(error.errors).flat().join('\n') : error.message;
-        alert(lista || respaldo);
-    }
-
     // ---------- Mis grupos ----------
 
     function pintarGrupos() {
@@ -200,9 +289,17 @@
     }
 
     async function cargarGrupos() {
-        const respuesta = await fetch('/docente/grupos', { headers: cabeceras });
-        grupos = await respuesta.json();
-        pintarGrupos();
+        try {
+            const respuesta = await fetch('/docente/grupos', { headers: cabeceras });
+            if (!respuesta.ok) {
+                await mostrarError(respuesta, 'No se pudieron cargar los grupos.', 'pagina');
+                return;
+            }
+            grupos = await respuesta.json();
+            pintarGrupos();
+        } catch {
+            mostrarAlertaPagina('Error de conexión al cargar los grupos.', 'error');
+        }
     }
 
     // ---------- Alumnos y resultado ----------
@@ -212,7 +309,7 @@
         const respuesta = await fetch(`/docente/grupos/${grupoAbierto.id}/alumnos`, { headers: cabeceras });
 
         if (!respuesta.ok) {
-            await mostrarError(respuesta, 'No se pudieron cargar los alumnos');
+            await mostrarError(respuesta, 'No se pudieron cargar los alumnos.', 'modal');
             return false;
         }
 
@@ -289,6 +386,20 @@
 
     async function marcar(alumno, resultado) {
         if (guardando) return;
+
+        if (resultado === 'pendiente') {
+            const confirmacion = await Swal.fire({
+                title: '¿Quitar resultado?',
+                text: `Se volverá a marcar como pendiente el resultado de ${alumno.nombre}.`,
+                icon: 'warning',
+                target: ventana,
+                showCancelButton: true,
+                confirmButtonText: 'Sí, quitar',
+                cancelButtonText: 'Cancelar'
+            });
+            if (!confirmacion.isConfirmed) return;
+        }
+
         guardando = true;
 
         try {
@@ -299,12 +410,16 @@
             });
 
             if (!respuesta.ok) {
-                await mostrarError(respuesta, 'No se pudo guardar el resultado');
+                await mostrarError(respuesta, 'No se pudo guardar el resultado.', 'modal');
                 return;
             }
 
+            const data = await respuesta.json().catch(() => ({}));
+            mostrarAlertaModal(data.message || 'Resultado actualizado correctamente.', 'exito');
             await cargarAlumnos();
             cargarGrupos();
+        } catch {
+            mostrarAlertaModal('Error de conexión al guardar el resultado.', 'error');
         } finally {
             guardando = false;
         }

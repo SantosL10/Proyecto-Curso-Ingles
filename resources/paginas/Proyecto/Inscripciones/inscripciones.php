@@ -34,6 +34,12 @@
             <div class="usuario"><span id="nombreUsuario"></span><div class="avatar"><i class="bi bi-person"></i></div></div>
         </header>
 
+        <!-- Banner de alerta principal de la vista -->
+        <div id="alertaPagina" class="alerta-banner" role="alert">
+            <i id="alertaPaginaIcono" class="bi bi-exclamation-triangle-fill"></i>
+            <span id="alertaPaginaTexto"></span>
+        </div>
+
         <!--
             FECHAS DE INSCRIPCIÓN
          -->
@@ -43,7 +49,7 @@
                 <select class="select" id="selPeriodo" aria-label="Periodo"></select>
             </div>
 
-            <form>
+            <form id="formControl" novalidate>
                 <div class="periodos">
                     <div class="periodo-bloque">
                         <h3><span class="chip interno">Internos</span> Registros internos</h3>
@@ -125,25 +131,44 @@
             </div>
 
             <div id="internos">
-            <div class="tabla-caja">
-                <table class="tabla">
-                    <thead><tr><th>No. Control</th><th>Nombre</th><th>Carrera</th><th>Sem.</th>
-                    <th>Nivel</th><th>Horario</th><th>Fecha</th><th>Estado</th></tr></thead>
-                    <tbody>
-                    </tbody>
-                </table>
-            </div>
+                <div class="tabla-caja">
+                    <table class="tabla">
+                        <thead>
+                            <tr>
+                                <th>No. Control</th>
+                                <th>Nombre</th>
+                                <th>Carrera</th>
+                                <th>Sem.</th>
+                                <th>Nivel</th>
+                                <th>Horario</th>
+                                <th>Fecha</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
             </div>
 
             <div id="externos" hidden>
-            <div class="tabla-caja">
-                <table class="tabla acciones-fijas">
-                    <thead><tr><th>Nombre</th><th>Correo</th><th>Ref. Pago</th><th>Subperiodo</th><th>Nivel</th><th>Horario</th>
-                    <th>Fecha</th><th>Estado</th><th class="centro">Acciones</th></tr></thead>
-                    <tbody>
-                    </tbody>
-                </table>
-            </div>
+                <div class="tabla-caja">
+                    <table class="tabla acciones-fijas">
+                        <thead>
+                            <tr>
+                                <th>Nombre</th>
+                                <th>Correo</th>
+                                <th>Ref. Pago</th>
+                                <th>Subperiodo</th>
+                                <th>Nivel</th>
+                                <th>Horario</th>
+                                <th>Fecha</th>
+                                <th>Estado</th>
+                                <th class="centro">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
             </div>
         </section>
     </main>
@@ -153,10 +178,16 @@
      DETALLE / ACEPTAR INSCRIPCIÓN
 -->
 <dialog class="ventana" id="ventanaDetalle">
-    <form>
+    <form novalidate>
         <div class="ventana-titulo">
             <h2 id="tituloDetalle">Aceptar inscripción</h2>
             <button type="button" class="btn-icono cerrar" data-cerrar title="Cerrar"><i class="bi bi-x-lg"></i></button>
+        </div>
+
+        <!-- Banner dentro del modal de Detalle -->
+        <div id="alertaModalDetalle" class="alerta-banner" role="alert">
+            <i id="alertaModalDetalleIcono" class="bi bi-exclamation-triangle-fill"></i>
+            <span id="alertaModalDetalleTexto"></span>
         </div>
 
         <div class="resumen">
@@ -182,7 +213,7 @@
      COMPROBANTE DE PAGO
 -->
 <dialog class="ventana" id="ventanaComprobante" style="width: min(900px, 94vw); max-width: none;">
-    <form>
+    <form novalidate>
         <div class="ventana-titulo">
             <h2>Comprobante de pago</h2>
             <button type="button" class="btn-icono cerrar" data-cerrar title="Cerrar"><i class="bi bi-x-lg"></i></button>
@@ -199,10 +230,16 @@
      RECHAZAR INSCRIPCIÓN
 -->
 <dialog class="ventana" id="ventanaRechazar">
-    <form>
+    <form novalidate>
         <div class="ventana-titulo">
             <h2><i class="bi bi-person-x"></i> Rechazar inscripción</h2>
             <button type="button" class="btn-icono cerrar" data-cerrar title="Cerrar"><i class="bi bi-x-lg"></i></button>
+        </div>
+
+        <!-- Banner dentro del modal de Rechazar -->
+        <div id="alertaModalRechazar" class="alerta-banner" role="alert">
+            <i id="alertaModalRechazarIcono" class="bi bi-exclamation-triangle-fill"></i>
+            <span id="alertaModalRechazarTexto"></span>
         </div>
 
         <div class="resumen">
@@ -230,8 +267,82 @@
     }));
 
     const cabeceras = { 'Accept': 'application/json' };
-
     const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+    const timersBanner = new WeakMap();
+
+    // ---------- Banners ----------
+
+    function pintarBanner(el, iconoEl, textoEl, mensaje, tipo = 'error') {
+        if (timersBanner.has(el)) {
+            clearTimeout(timersBanner.get(el));
+        }
+
+        textoEl.textContent = mensaje;
+        el.classList.remove('alerta-exito', 'visible');
+
+        if (tipo === 'exito') {
+            el.classList.add('alerta-exito');
+            iconoEl.className = 'bi bi-check-circle-fill';
+        } else {
+            iconoEl.className = 'bi bi-exclamation-triangle-fill';
+        }
+
+        void el.offsetWidth;
+        el.classList.add('visible');
+
+        const timer = setTimeout(() => {
+            el.classList.remove('visible', 'alerta-exito');
+        }, 10000);
+
+        timersBanner.set(el, timer);
+    }
+
+    function ocultarBanner(el) {
+        if (timersBanner.has(el)) {
+            clearTimeout(timersBanner.get(el));
+        }
+        el.classList.remove('visible', 'alerta-exito');
+    }
+
+    function mostrarAlertaPagina(mensaje, tipo = 'error') {
+        pintarBanner(
+            document.getElementById('alertaPagina'),
+            document.getElementById('alertaPaginaIcono'),
+            document.getElementById('alertaPaginaTexto'),
+            mensaje,
+            tipo
+        );
+    }
+
+    function mostrarAlertaModalDetalle(mensaje, tipo = 'error') {
+        pintarBanner(
+            document.getElementById('alertaModalDetalle'),
+            document.getElementById('alertaModalDetalleIcono'),
+            document.getElementById('alertaModalDetalleTexto'),
+            mensaje,
+            tipo
+        );
+    }
+
+    function mostrarAlertaModalRechazar(mensaje, tipo = 'error') {
+        pintarBanner(
+            document.getElementById('alertaModalRechazar'),
+            document.getElementById('alertaModalRechazarIcono'),
+            document.getElementById('alertaModalRechazarTexto'),
+            mensaje,
+            tipo
+        );
+    }
+
+    function extraerMensajeError(errorData, fallback = 'No se pudo completar la acción.') {
+        if (errorData && errorData.errors) {
+            const primerCampo = Object.keys(errorData.errors)[0];
+            if (primerCampo && errorData.errors[primerCampo][0]) {
+                return errorData.errors[primerCampo][0];
+            }
+        }
+        return (errorData && (errorData.message || errorData.mensaje)) || fallback;
+    }
 
     // Convierte 13:30 (o 13:30:00) en 1:30 PM
     function a12(texto) {
@@ -243,6 +354,7 @@
 
     // Convierte 2027-02-01 (con o sin hora) en 01/02/2027
     function formatoFecha(texto) {
+        if (!texto) return '-';
         const [anio, mes, dia] = texto.slice(0, 10).split('-');
         return `${dia}/${mes}/${anio}`;
     }
@@ -379,16 +491,20 @@
 
     // Trae las solicitudes, llena los selects y dibuja las tablas
     async function cargarInscripciones() {
-        const respuesta = await fetch('/inscripciones', { headers: cabeceras });
-        todasInscripciones = await respuesta.json();
+        try {
+            const respuesta = await fetch('/inscripciones', { headers: cabeceras });
+            todasInscripciones = await respuesta.json();
 
-        const subperiodos = todasInscripciones.filter(i => i.tipo === 'externo' && i.subperiodo_numero).map(textoSubperiodo).sort();
-        llenarOpciones(filtroSubperiodo, subperiodos);
+            const subperiodos = todasInscripciones.filter(i => i.tipo === 'externo' && i.subperiodo_numero).map(textoSubperiodo).sort();
+            llenarOpciones(filtroSubperiodo, subperiodos);
 
-        const porHora = [...todasInscripciones].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio));
-        llenarOpciones(filtroHorario, porHora.map(textoHorario));
+            const porHora = [...todasInscripciones].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio));
+            llenarOpciones(filtroHorario, porHora.map(textoHorario));
 
-        pintarTablas();
+            pintarTablas();
+        } catch (err) {
+            mostrarAlertaPagina('No se pudieron cargar las solicitudes de inscripción.', 'error');
+        }
     }
 
     filtroBuscar.addEventListener('input', pintarTablas);
@@ -396,20 +512,24 @@
 
     // Llena el filtro de Nivel con todos los niveles, internos primero y por orden
     async function cargarFiltroNiveles() {
-        const respuesta = await fetch('/niveles', { headers: cabeceras });
-        const niveles = await respuesta.json();
+        try {
+            const respuesta = await fetch('/niveles', { headers: cabeceras });
+            const niveles = await respuesta.json();
 
-        niveles.sort((a, b) => {
-            if (a.tipo !== b.tipo) return a.tipo === 'interno' ? -1 : 1;
-            return a.orden - b.orden;
-        });
+            niveles.sort((a, b) => {
+                if (a.tipo !== b.tipo) return a.tipo === 'interno' ? -1 : 1;
+                return a.orden - b.orden;
+            });
 
-        niveles.forEach(n => {
-            const opcion = document.createElement('option');
-            opcion.value = `${n.clave} · ${n.nombre}`;
-            opcion.textContent = opcion.value;
-            filtroNivel.appendChild(opcion);
-        });
+            niveles.forEach(n => {
+                const opcion = document.createElement('option');
+                opcion.value = `${n.clave} · ${n.nombre}`;
+                opcion.textContent = opcion.value;
+                filtroNivel.appendChild(opcion);
+            });
+        } catch (err) {
+            mostrarAlertaPagina('No se pudieron cargar los niveles para el filtro.', 'error');
+        }
     }
 
     // ---------- Detalle, comprobante y aceptar ----------
@@ -433,6 +553,7 @@
     // Abre el detalle de una solicitud; si va a aceptar, muestra el botón Aceptar
     function abrirDetalle(i, aceptando) {
         inscripcionDetalle = i;
+        ocultarBanner(document.getElementById('alertaModalDetalle'));
 
         const resumen = ventanaDetalle.querySelectorAll('.resumen b');
         resumen[0].textContent = i.nombre;
@@ -469,18 +590,26 @@
 
     // Confirmar: acepta la solicitud en el grupo que ya tiene
     document.getElementById('confirmarAceptar').addEventListener('click', async () => {
-        const respuesta = await fetch(`/inscripciones/${inscripcionDetalle.id}/aceptar`, {
-            method: 'PUT',
-            headers: cabeceras
-        });
+        if (!inscripcionDetalle) return;
 
-        if (respuesta.ok) {
-            ventanaDetalle.close();
-            inscripcionDetalle = null;
-            cargarInscripciones();
-        } else {
-            const error = await respuesta.json();
-            alert(error.message || 'No se pudo aceptar');
+        try {
+            const respuesta = await fetch(`/inscripciones/${inscripcionDetalle.id}/aceptar`, {
+                method: 'PUT',
+                headers: cabeceras
+            });
+
+            const resultado = await respuesta.json();
+
+            if (respuesta.ok) {
+                ventanaDetalle.close();
+                inscripcionDetalle = null;
+                mostrarAlertaPagina(resultado.message || 'Inscripción aceptada correctamente.', 'exito');
+                cargarInscripciones();
+            } else {
+                mostrarAlertaModalDetalle(extraerMensajeError(resultado, 'No se pudo aceptar la inscripción.'), 'error');
+            }
+        } catch (err) {
+            mostrarAlertaModalDetalle('Error de conexión al aceptar la inscripción.', 'error');
         }
     });
 
@@ -492,6 +621,7 @@
     // Abre la ventana de rechazo con el nombre del alumno y el motivo vacío
     function abrirRechazar(i) {
         inscripcionRechazo = i;
+        ocultarBanner(document.getElementById('alertaModalRechazar'));
         ventanaRechazar.querySelector('.resumen b').textContent = i.nombre;
         campoMotivo.value = '';
         ventanaRechazar.showModal();
@@ -499,20 +629,33 @@
 
     // Confirmar: rechaza la solicitud y guarda el motivo
     document.getElementById('confirmarRechazar').addEventListener('click', async () => {
-        const respuesta = await fetch(`/inscripciones/${inscripcionRechazo.id}/rechazar`, {
-            method: 'PUT',
-            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify({ motivo: campoMotivo.value.trim() })
-        });
+        if (!inscripcionRechazo) return;
 
-        if (respuesta.ok) {
-            ventanaRechazar.close();
-            inscripcionRechazo = null;
-            cargarInscripciones();
-        } else {
-            const error = await respuesta.json();
-            const lista = error.errors ? Object.values(error.errors).flat().join('\n') : error.message;
-            alert(lista || 'No se pudo rechazar');
+        const motivo = campoMotivo.value.trim();
+        if (!motivo) {
+            mostrarAlertaModalRechazar('Por favor, especifique el motivo del rechazo.', 'error');
+            return;
+        }
+
+        try {
+            const respuesta = await fetch(`/inscripciones/${inscripcionRechazo.id}/rechazar`, {
+                method: 'PUT',
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify({ motivo })
+            });
+
+            const resultado = await respuesta.json();
+
+            if (respuesta.ok) {
+                ventanaRechazar.close();
+                inscripcionRechazo = null;
+                mostrarAlertaPagina(resultado.message || 'Inscripción rechazada correctamente.', 'exito');
+                cargarInscripciones();
+            } else {
+                mostrarAlertaModalRechazar(extraerMensajeError(resultado, 'No se pudo rechazar la inscripción.'), 'error');
+            }
+        } catch (err) {
+            mostrarAlertaModalRechazar('Error de conexión al rechazar la inscripción.', 'error');
         }
     });
 
@@ -556,42 +699,46 @@
 
     // Trae los periodos, llena el selector y muestra el elegido
     async function cargarControl() {
-        const respuesta = await fetch('/periodos', { headers: cabeceras });
-        periodos = await respuesta.json();
+        try {
+            const respuesta = await fetch('/periodos', { headers: cabeceras });
+            periodos = await respuesta.json();
 
-        const anterior = selPeriodo.value;
-        selPeriodo.innerHTML = '';
+            const anterior = selPeriodo.value;
+            selPeriodo.innerHTML = '';
 
-        periodos.forEach(p => {
-            const opcion = document.createElement('option');
-            opcion.value = p.id;
-            opcion.textContent = `${p.nombre} (${estadosPeriodo[p.estado]})`;
-            selPeriodo.appendChild(opcion);
-        });
+            periodos.forEach(p => {
+                const opcion = document.createElement('option');
+                opcion.value = p.id;
+                opcion.textContent = `${p.nombre} (${estadosPeriodo[p.estado]})`;
+                selPeriodo.appendChild(opcion);
+            });
 
-        if (anterior) {
-            selPeriodo.value = anterior;
-        } else {
-            // De entrada: el que tiene inscripción abierta; si no hay, el próximo; si no, el más reciente
-            let elegido = periodos.find(p => p.insc_internos_abierta || p.subperiodos.some(s => s.insc_abierta));
+            if (anterior) {
+                selPeriodo.value = anterior;
+            } else {
+                // De entrada: el que tiene inscripción abierta; si no hay, el próximo; si no, el más reciente
+                let elegido = periodos.find(p => p.insc_internos_abierta || p.subperiodos.some(s => s.insc_abierta));
 
-            if (!elegido) {
-                const proximos = periodos.filter(p => p.estado === 'proximo');
-                if (proximos.length) {
-                    elegido = proximos[proximos.length - 1];
+                if (!elegido) {
+                    const proximos = periodos.filter(p => p.estado === 'proximo');
+                    if (proximos.length) {
+                        elegido = proximos[proximos.length - 1];
+                    }
+                }
+
+                if (!elegido && periodos.length) {
+                    elegido = periodos[0];
+                }
+
+                if (elegido) {
+                    selPeriodo.value = elegido.id;
                 }
             }
 
-            if (!elegido && periodos.length) {
-                elegido = periodos[0];
-            }
-
-            if (elegido) {
-                selPeriodo.value = elegido.id;
-            }
+            pintarControl();
+        } catch (err) {
+            mostrarAlertaPagina('No se pudieron cargar los periodos del control de inscripción.', 'error');
         }
-
-        pintarControl();
     }
 
     selPeriodo.addEventListener('change', pintarControl);
@@ -601,7 +748,7 @@
         const p = periodoElegido();
 
         if (!p) {
-            alert('Selecciona un periodo');
+            mostrarAlertaPagina('Por favor, seleccione un periodo.', 'error');
             return;
         }
 
@@ -614,19 +761,23 @@
             externos2_insc_fin: document.getElementById('externos2A').value
         };
 
-        const respuesta = await fetch(`/periodos/${p.id}/inscripcion`, {
-            method: 'PUT',
-            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify(datos)
-        });
+        try {
+            const respuesta = await fetch(`/periodos/${p.id}/inscripcion`, {
+                method: 'PUT',
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify(datos)
+            });
 
-        if (respuesta.ok) {
-            alert('Fechas guardadas.');
-            cargarControl();
-        } else {
-            const error = await respuesta.json();
-            const lista = error.errors ? Object.values(error.errors).flat().join('\n') : error.message;
-            alert(lista || 'No se pudo guardar');
+            const resultado = await respuesta.json();
+
+            if (respuesta.ok) {
+                mostrarAlertaPagina(resultado.message || 'Fechas guardadas correctamente.', 'exito');
+                cargarControl();
+            } else {
+                mostrarAlertaPagina(extraerMensajeError(resultado, 'No se pudieron guardar las fechas.'), 'error');
+            }
+        } catch (err) {
+            mostrarAlertaPagina('Error de conexión al guardar las fechas.', 'error');
         }
     });
 

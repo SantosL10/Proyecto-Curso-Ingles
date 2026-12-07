@@ -26,7 +26,10 @@ class NivelController extends Controller
 
         $nivel = Nivel::create($datos);
 
-        return response()->json($nivel, 201);
+        return response()->json([
+            'message' => 'Nivel registrado correctamente.',
+            'nivel'   => $nivel,
+        ], 201);
     }
 
     public function update(Request $request, Nivel $nivel)
@@ -40,6 +43,31 @@ class NivelController extends Controller
 
         $nivel->update($datos);
 
-        return response()->json($nivel);
+        return response()->json([
+            'message' => 'Nivel actualizado correctamente.',
+            'nivel'   => $nivel,
+        ]);
+    }
+
+    private function mensajes(): array
+    {
+        return [
+            'required' => 'Por favor, especifique :attribute.',
+            'integer'  => 'El campo :attribute debe ser un número entero.',
+            'min'      => 'El campo :attribute debe ser al menos :min.',
+            'max'      => 'El campo :attribute no debe superar :max caracteres o unidades.',
+            'unique'   => 'Ya existe un registro con :attribute.',
+            'in'       => 'El :attribute seleccionado no es válido.',
+        ];
+    }
+
+    private function atributos(): array
+    {
+        return [
+            'tipo'   => 'el tipo',
+            'clave'  => 'la clave',
+            'nombre' => 'el nombre',
+            'orden'  => 'el orden',
+        ];
     }
 }

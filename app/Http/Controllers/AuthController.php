@@ -1,22 +1,28 @@
 <?php
 
 namespace App\Http\Controllers;
+
 use App\Models\User;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 
-//Controlador de autenticacion
+// Controlador de autenticacion
 class AuthController extends Controller
 {
-    //Inicia sesión con correo y contraseña.
+    // Inicia sesión con correo y contraseña.
     public function login(Request $request)
     {
-        // Valida lo que envía el front. Si falta algo, Laravel responde 422.
+        // Valida lo que envía el front con mensajes claros en español. Si falta algo, Laravel responde 422.
         $datos = $request->validate([
             'email'    => ['required', 'email'],
             'password' => ['required', 'string'],
+        ], [
+            'email.required'    => 'Por favor, especifique el correo electrónico.',
+            'email.email'       => 'Por favor, ingrese un correo electrónico válido.',
+            'password.required' => 'Por favor, especifique la contraseña.',
         ]);
+
         // Si la contraseña es correcta pero el usuario está desactivado, avisa.
         $usuario = User::where('email', $datos['email'])->first();
 
@@ -46,7 +52,7 @@ class AuthController extends Controller
         );
     }
 
-    //Cierra la sesion.
+    // Cierra la sesion.
     public function logout(Request $request)
     {
         Auth::logout();
@@ -58,7 +64,7 @@ class AuthController extends Controller
         return response()->json(['mensaje' => 'Sesión cerrada.']);
     }
 
-    //Devuelve el usuario con sesión iniciada, o null si no hay sesión
+    // Devuelve el usuario con sesión iniciada, o null si no hay sesión
     public function sesion(Request $request)
     {
         return response()->json(

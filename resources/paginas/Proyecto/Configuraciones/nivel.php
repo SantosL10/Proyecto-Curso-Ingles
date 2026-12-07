@@ -35,11 +35,17 @@
         </header>
 
         <div class="herramientas">
-        <div class="buscador"><i class="bi bi-search"></i><input class="input" type="search" id="buscarNivel" placeholder="Buscar nivel"></div>
-        <button type="button" class="btn btn-borde" id="ordenarClave">Clave <i class="bi bi-arrow-down-up"></i></button>
-        <button type="button" class="btn btn-borde" id="ordenarNombre">Nombre <i class="bi bi-arrow-down-up"></i></button>
-        <button type="button" class="btn btn-borde" id="ordenarTipo">Tipo <i class="bi bi-arrow-down-up"></i></button>
+            <div class="buscador"><i class="bi bi-search"></i><input class="input" type="search" id="buscarNivel" placeholder="Buscar nivel"></div>
+            <button type="button" class="btn btn-borde" id="ordenarClave">Clave <i class="bi bi-arrow-down-up"></i></button>
+            <button type="button" class="btn btn-borde" id="ordenarNombre">Nombre <i class="bi bi-arrow-down-up"></i></button>
+            <button type="button" class="btn btn-borde" id="ordenarTipo">Tipo <i class="bi bi-arrow-down-up"></i></button>
             <button type="button" class="btn btn-amarillo separar" id="abrirAgregar"><i class="bi bi-plus-lg"></i> Agregar</button>
+        </div>
+
+        <!-- Banner de alerta principal de la vista -->
+        <div id="alertaPagina" class="alerta-banner" role="alert">
+            <i id="alertaPaginaIcono" class="bi bi-exclamation-triangle-fill"></i>
+            <span id="alertaPaginaTexto"></span>
         </div>
 
         <section class="tarjeta">
@@ -64,12 +70,18 @@
     </main>
 </div>
 
-<!-- Ventana para AGREGAR NIVEL -->
+<!-- Ventana para AGREGAR / EDITAR NIVEL -->
 <dialog class="ventana" id="ventanaAgregar">
-    <form>
+    <form id="formNivel" novalidate>
         <div class="ventana-titulo">
             <h2 id="tituloVentana"><i class="bi bi-bar-chart-steps"></i> Agregar nivel</h2>
             <button type="button" class="btn-icono cerrar" id="cerrarAgregar" title="Cerrar"><i class="bi bi-x-lg"></i></button>
+        </div>
+
+        <!-- Banner dentro del modal -->
+        <div id="alertaModal" class="alerta-banner" role="alert">
+            <i id="alertaModalIcono" class="bi bi-exclamation-triangle-fill"></i>
+            <span id="alertaModalTexto"></span>
         </div>
 
         <div class="form-rejilla">
@@ -97,18 +109,84 @@
 
         <div class="form-botones">
             <button type="button" class="btn btn-rosa" id="cancelarAgregar"><i class="bi bi-x-lg"></i> Cancelar</button>
-            <button type="button" class="btn btn-verde" id="guardarNivel"><i class="bi bi-check2"></i> Guardar</button>        </div>
+            <button type="button" class="btn btn-verde" id="guardarNivel"><i class="bi bi-check2"></i> Guardar</button>
+        </div>
     </form>
 </dialog>
 
 <script>
     const ventana = document.getElementById('ventanaAgregar');
     let nivelEditando = null;
+    const timersBanner = new WeakMap();
+
+    function pintarBanner(el, iconoEl, textoEl, mensaje, tipo = 'error') {
+        if (timersBanner.has(el)) {
+            clearTimeout(timersBanner.get(el));
+        }
+
+        textoEl.textContent = mensaje;
+        el.classList.remove('alerta-exito', 'visible');
+
+        if (tipo === 'exito') {
+            el.classList.add('alerta-exito');
+            iconoEl.className = 'bi bi-check-circle-fill';
+        } else {
+            iconoEl.className = 'bi bi-exclamation-triangle-fill';
+        }
+
+        void el.offsetWidth;
+        el.classList.add('visible');
+
+        const timer = setTimeout(() => {
+            el.classList.remove('visible', 'alerta-exito');
+        }, 10000);
+
+        timersBanner.set(el, timer);
+    }
+
+    function ocultarBanner(el) {
+        if (timersBanner.has(el)) {
+            clearTimeout(timersBanner.get(el));
+        }
+        el.classList.remove('visible', 'alerta-exito');
+    }
+
+    function mostrarAlertaPagina(mensaje, tipo = 'error') {
+        pintarBanner(
+            document.getElementById('alertaPagina'),
+            document.getElementById('alertaPaginaIcono'),
+            document.getElementById('alertaPaginaTexto'),
+            mensaje,
+            tipo
+        );
+    }
+
+    function mostrarAlertaModal(mensaje, tipo = 'error') {
+        pintarBanner(
+            document.getElementById('alertaModal'),
+            document.getElementById('alertaModalIcono'),
+            document.getElementById('alertaModalTexto'),
+            mensaje,
+            tipo
+        );
+    }
+
+    function extraerMensajeError(errorData, fallback = 'No se pudo guardar.') {
+        if (errorData && errorData.errors) {
+            const primerCampo = Object.keys(errorData.errors)[0];
+            if (primerCampo && errorData.errors[primerCampo][0]) {
+                return errorData.errors[primerCampo][0];
+            }
+        }
+        return (errorData && (errorData.message || errorData.mensaje)) || fallback;
+    }
 
     // Abre el modal vacío (Agregar) o con los datos del nivel (Editar)
     function abrirVentana(n) {
         nivelEditando = n;
-        document.querySelector('#ventanaAgregar form').reset();
+        document.getElementById('formNivel').reset();
+        ocultarBanner(document.getElementById('alertaModal'));
+
         document.getElementById('tituloVentana').innerHTML = n
             ? '<i class="bi bi-pencil"></i> Editar nivel'
             : '<i class="bi bi-bar-chart-steps"></i> Agregar nivel';
@@ -129,78 +207,104 @@
 
     // Llena la tabla con los niveles que vienen de Laravel
     async function cargarNiveles() {
-        const respuesta = await fetch('/niveles', { headers: { 'Accept': 'application/json' } });
-        const niveles = await respuesta.json();
-        const tbody = document.getElementById('tablaNiveles');
-        tbody.innerHTML = '';
+        try {
+            const respuesta = await fetch('/niveles', { headers: { 'Accept': 'application/json' } });
+            const niveles = await respuesta.json();
+            const tbody = document.getElementById('tablaNiveles');
+            tbody.innerHTML = '';
 
-        niveles.forEach(n => {
-            const fila = document.createElement('tr');
+            niveles.forEach(n => {
+                const fila = document.createElement('tr');
 
-            const celdaClave = document.createElement('td');
-            celdaClave.textContent = n.clave;
+                const celdaClave = document.createElement('td');
+                celdaClave.textContent = n.clave;
 
-            const celdaNombre = document.createElement('td');
-            celdaNombre.textContent = n.nombre;
+                const celdaNombre = document.createElement('td');
+                celdaNombre.textContent = n.nombre;
 
-            const celdaTipo = document.createElement('td');
-            celdaTipo.textContent = n.tipo.charAt(0).toUpperCase() + n.tipo.slice(1);
+                const celdaTipo = document.createElement('td');
+                celdaTipo.textContent = n.tipo.charAt(0).toUpperCase() + n.tipo.slice(1);
 
-            const celdaAcciones = document.createElement('td');
-            celdaAcciones.className = 'centro';
+                const celdaAcciones = document.createElement('td');
+                celdaAcciones.className = 'centro';
 
-            const grupo = document.createElement('div');
-            grupo.style.display = 'flex';
-            grupo.style.justifyContent = 'center';
-            grupo.style.gap = '8px';
+                const grupo = document.createElement('div');
+                grupo.style.display = 'flex';
+                grupo.style.justifyContent = 'center';
+                grupo.style.gap = '8px';
 
-            const botonEditar = document.createElement('button');
-            botonEditar.type = 'button';
-            botonEditar.className = 'btn-icono';
-            botonEditar.title = 'Editar';
-            botonEditar.innerHTML = '<i class="bi bi-pencil"></i>';
-            botonEditar.addEventListener('click', () => abrirVentana(n));
+                const botonEditar = document.createElement('button');
+                botonEditar.type = 'button';
+                botonEditar.className = 'btn-icono';
+                botonEditar.title = 'Editar';
+                botonEditar.innerHTML = '<i class="bi bi-pencil"></i>';
+                botonEditar.addEventListener('click', () => abrirVentana(n));
 
-            grupo.appendChild(botonEditar);
-            celdaAcciones.appendChild(grupo);
+                grupo.appendChild(botonEditar);
+                celdaAcciones.appendChild(grupo);
 
-            fila.append(celdaClave, celdaNombre, celdaTipo, celdaAcciones);
-            tbody.appendChild(fila);
-        });
+                fila.append(celdaClave, celdaNombre, celdaTipo, celdaAcciones);
+                tbody.appendChild(fila);
+            });
 
-        document.getElementById('contadorNiveles').textContent = niveles.length + ' niveles';
+            document.getElementById('contadorNiveles').textContent = niveles.length + ' niveles';
+        } catch (err) {
+            mostrarAlertaPagina('No se pudieron cargar los niveles.', 'error');
+        }
     }
 
     cargarNiveles();
 
-    // Guardar (crea o edita según el caso)
+    // Guardar (crea o edita según el caso) directo con banners
     document.getElementById('guardarNivel').addEventListener('click', async () => {
-        const datos = {
-            clave: document.getElementById('clave').value,
-            tipo: document.getElementById('tipo').value,
-            nombre: document.getElementById('nombre').value,
-            orden: document.getElementById('orden').value
-        };
+        const clave = document.getElementById('clave').value.trim();
+        const tipo = document.getElementById('tipo').value;
+        const nombre = document.getElementById('nombre').value.trim();
+        const orden = document.getElementById('orden').value;
 
+        if (!clave) {
+            mostrarAlertaModal('Por favor, especifique la clave.', 'error');
+            return;
+        }
+        if (!tipo) {
+            mostrarAlertaModal('Por favor, seleccione el tipo.', 'error');
+            return;
+        }
+        if (!nombre) {
+            mostrarAlertaModal('Por favor, especifique el nombre.', 'error');
+            return;
+        }
+        if (!orden) {
+            mostrarAlertaModal('Por favor, especifique el orden.', 'error');
+            return;
+        }
+
+        const datos = { clave, tipo, nombre, orden };
         const url = nivelEditando ? `/niveles/${nivelEditando.id}` : '/niveles';
         const metodo = nivelEditando ? 'PUT' : 'POST';
 
-        const respuesta = await fetch(url, {
-            method: metodo,
-            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify(datos)
-        });
+        try {
+            const respuesta = await fetch(url, {
+                method: metodo,
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify(datos)
+            });
 
-        if (respuesta.ok) {
-            ventana.close();
-            nivelEditando = null;
-            cargarNiveles();
-        } else {
-            const error = await respuesta.json();
-            const lista = error.errors ? Object.values(error.errors).flat().join('\n') : error.message;
-            alert(lista || 'No se pudo guardar');
+            const resultado = await respuesta.json();
+
+            if (respuesta.ok) {
+                ventana.close();
+                nivelEditando = null;
+                mostrarAlertaPagina(resultado.message || 'Nivel guardado correctamente.', 'exito');
+                cargarNiveles();
+            } else {
+                mostrarAlertaModal(extraerMensajeError(resultado, 'No se pudo guardar.'), 'error');
+            }
+        } catch (err) {
+            mostrarAlertaModal('Error de conexión al guardar el nivel.', 'error');
         }
     });
+
     // Buscador
     document.getElementById('buscarNivel').addEventListener('input', (e) => {
         const texto = e.target.value.toLowerCase();
@@ -236,7 +340,6 @@
     document.getElementById('ordenarClave').addEventListener('click', () => ordenarPor(0));
     document.getElementById('ordenarNombre').addEventListener('click', () => ordenarPor(1));
     document.getElementById('ordenarTipo').addEventListener('click', () => ordenarPor(2));
-
 </script>
 <script src="/front/login/sesion.js"></script>
 </body>

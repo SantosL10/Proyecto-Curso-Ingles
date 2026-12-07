@@ -10,7 +10,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../../login/css/estilos.css">
     <link rel="icon" href="../../img/logo_its.png">
-
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body>
 <div class="panel">
@@ -41,6 +41,12 @@
             <button type="button" class="btn btn-amarillo separar" id="abrirAgregar"><i class="bi bi-plus-lg"></i> Agregar</button>
         </div>
 
+        <!-- Banner de alerta principal de la vista -->
+        <div id="alertaPagina" class="alerta-banner" role="alert">
+            <i id="alertaPaginaIcono" class="bi bi-exclamation-triangle-fill"></i>
+            <span id="alertaPaginaTexto"></span>
+        </div>
+
         <section class="tarjeta">
             <div class="tarjeta-titulo">
                 <h2>Periodos</h2>
@@ -67,10 +73,16 @@
 
 <!-- Ventana para AGREGAR / EDITAR PERIODO -->
 <dialog class="ventana" id="ventanaAgregar">
-    <form>
+    <form id="formPeriodo" novalidate>
         <div class="ventana-titulo">
             <h2 id="tituloVentana"><i class="bi bi-calendar-event"></i> Agregar periodo</h2>
             <button type="button" class="btn-icono cerrar" id="cerrarAgregar" title="Cerrar"><i class="bi bi-x-lg"></i></button>
+        </div>
+
+        <!-- Banner dentro del modal -->
+        <div id="alertaModal" class="alerta-banner" role="alert">
+            <i id="alertaModalIcono" class="bi bi-exclamation-triangle-fill"></i>
+            <span id="alertaModalTexto"></span>
         </div>
 
         <div class="form-rejilla">
@@ -130,6 +142,7 @@
     let periodos = [];
     let periodoEditando = null;
     let orden = 0; // 0 = como llega del servidor, 1 = A-Z, -1 = Z-A
+    const timersBanner = new WeakMap();
 
     const estados = { proximo: 'Próximo', actual: 'Actual', concluido: 'Concluido' };
     const textoInscripcion = { sin_configurar: 'Sin configurar', programada: 'Programada', abierta: 'Abierta', cerrada: 'Cerrada' };
@@ -141,6 +154,70 @@
     const ext1Fin = document.getElementById('ext1Fin');
     const ext2Inicio = document.getElementById('ext2Inicio');
     const ext2Fin = document.getElementById('ext2Fin');
+
+    // ---------- Banners ----------
+
+    function pintarBanner(el, iconoEl, textoEl, mensaje, tipo = 'error') {
+        if (timersBanner.has(el)) {
+            clearTimeout(timersBanner.get(el));
+        }
+
+        textoEl.textContent = mensaje;
+        el.classList.remove('alerta-exito', 'visible');
+
+        if (tipo === 'exito') {
+            el.classList.add('alerta-exito');
+            iconoEl.className = 'bi bi-check-circle-fill';
+        } else {
+            iconoEl.className = 'bi bi-exclamation-triangle-fill';
+        }
+
+        void el.offsetWidth;
+        el.classList.add('visible');
+
+        const timer = setTimeout(() => {
+            el.classList.remove('visible', 'alerta-exito');
+        }, 10000);
+
+        timersBanner.set(el, timer);
+    }
+
+    function ocultarBanner(el) {
+        if (timersBanner.has(el)) {
+            clearTimeout(timersBanner.get(el));
+        }
+        el.classList.remove('visible', 'alerta-exito');
+    }
+
+    function mostrarAlertaPagina(mensaje, tipo = 'error') {
+        pintarBanner(
+            document.getElementById('alertaPagina'),
+            document.getElementById('alertaPaginaIcono'),
+            document.getElementById('alertaPaginaTexto'),
+            mensaje,
+            tipo
+        );
+    }
+
+    function mostrarAlertaModal(mensaje, tipo = 'error') {
+        pintarBanner(
+            document.getElementById('alertaModal'),
+            document.getElementById('alertaModalIcono'),
+            document.getElementById('alertaModalTexto'),
+            mensaje,
+            tipo
+        );
+    }
+
+    function extraerMensajeError(errorData, fallback = 'No se pudo completar la acción.') {
+        if (errorData && errorData.errors) {
+            const primerCampo = Object.keys(errorData.errors)[0];
+            if (primerCampo && errorData.errors[primerCampo][0]) {
+                return errorData.errors[primerCampo][0];
+            }
+        }
+        return (errorData && (errorData.message || errorData.mensaje)) || fallback;
+    }
 
     // ---------- Fechas ----------
 
@@ -233,10 +310,14 @@
 
         const botonCambio = concluido
             ? botonAccion('bi-arrow-counterclockwise', 'Reabrir periodo',
-                () => cambiar(`/periodos/${p.id}/reabrir`, `¿Reabrir el periodo ${p.nombre}?`))
+                () => cambiar(`/periodos/${p.id}/reabrir`, `¿Reabrir el periodo ${p.nombre}?`, false))
             : botonAccion('bi-check2-circle', 'Concluir periodo',
-                () => cambiar(`/periodos/${p.id}/concluir`,
-                    `¿Concluir el periodo ${p.nombre}?\n\nTambién se concluirán sus dos subperiodos de externos. Todos los alumnos deben tener su resultado.`));
+                () => cambiar(
+                    `/periodos/${p.id}/concluir`,
+                    `¿Concluir el periodo ${p.nombre}?`,
+                    true,
+                    'También se concluirán sus dos subperiodos de externos. Todos los alumnos deben tener su resultado.'
+                ));
 
         fila.append(
             celda(nombre),
@@ -262,11 +343,15 @@
         const botonCambio = concluido
             ? botonAccion('bi-arrow-counterclockwise',
                 p.concluido_at ? 'Reabre primero el periodo' : 'Reabrir subperiodo',
-                () => cambiar(`/subperiodos/${s.id}/reabrir`, `¿Reabrir ${s.nombre}?`),
+                () => cambiar(`/subperiodos/${s.id}/reabrir`, `¿Reabrir ${s.nombre}?`, false),
                 !!p.concluido_at)
             : botonAccion('bi-check2-circle', 'Concluir subperiodo',
-                () => cambiar(`/subperiodos/${s.id}/concluir`,
-                    `¿Concluir ${s.nombre}?\n\nTodos sus alumnos deben tener su resultado.`));
+                () => cambiar(
+                    `/subperiodos/${s.id}/concluir`,
+                    `¿Concluir ${s.nombre}?`,
+                    true,
+                    'Todos sus alumnos deben tener su resultado.'
+                ));
 
         fila.append(
             celda(s.nombre),
@@ -280,17 +365,35 @@
         cuerpo.appendChild(fila);
     }
 
-    // Concluir o reabrir; si el servidor dice que no se puede, se muestra el motivo
-    async function cambiar(url, confirmacion) {
-        if (!confirm(confirmacion)) return;
+    // Concluir (con SweetAlert2) o reabrir (directo); muestra resultado en banner
+    async function cambiar(url, tituloConfirmacion, pedirConfirmacion = false, detalle = '') {
+        if (pedirConfirmacion) {
+            const confirmacion = await Swal.fire({
+                title: tituloConfirmacion,
+                text: detalle,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Aceptar',
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: '#ea580c',
+                cancelButtonColor: '#6c757d'
+            });
 
-        const respuesta = await fetch(url, { method: 'PUT', headers: cabeceras });
+            if (!confirmacion.isConfirmed) return;
+        }
 
-        if (respuesta.ok) {
-            cargarPeriodos();
-        } else {
-            const error = await respuesta.json();
-            alert(error.message || 'No se pudo completar la acción');
+        try {
+            const respuesta = await fetch(url, { method: 'PUT', headers: cabeceras });
+            const datos = await respuesta.json();
+
+            if (respuesta.ok) {
+                mostrarAlertaPagina(datos.message || 'Acción realizada correctamente.', 'exito');
+                cargarPeriodos();
+            } else {
+                mostrarAlertaPagina(extraerMensajeError(datos, 'No se pudo completar la acción.'), 'error');
+            }
+        } catch (err) {
+            mostrarAlertaPagina('Error de conexión al intentar completar la acción.', 'error');
         }
     }
 
@@ -325,9 +428,13 @@
     }
 
     async function cargarPeriodos() {
-        const respuesta = await fetch('/periodos', { headers: cabeceras });
-        periodos = await respuesta.json();
-        pintar();
+        try {
+            const respuesta = await fetch('/periodos', { headers: cabeceras });
+            periodos = await respuesta.json();
+            pintar();
+        } catch (err) {
+            mostrarAlertaPagina('No se pudieron cargar los periodos.', 'error');
+        }
     }
 
     document.getElementById('buscarPeriodo').addEventListener('input', pintar);
@@ -363,7 +470,8 @@
     // Abre la ventana vacía (Agregar) o con los datos del periodo (Editar)
     function abrirVentana(p) {
         periodoEditando = p;
-        document.querySelector('#ventanaAgregar form').reset();
+        document.getElementById('formPeriodo').reset();
+        ocultarBanner(document.getElementById('alertaModal'));
         [ext1Inicio, ext1Fin, ext2Inicio, ext2Fin].forEach(c => c.disabled = false);
 
         document.getElementById('tituloVentana').innerHTML = p
@@ -400,35 +508,61 @@
         if (!periodoEditando) sugerirSubperiodos();
     }));
 
-    // Guardar (crea o edita según el caso)
+    // Guardar (crea o edita según el caso) directo con banners
     document.getElementById('guardarPeriodo').addEventListener('click', async () => {
+        const nombre = campoNombre.value.trim();
+        const fecha_inicio = campoInicio.value;
+        const fecha_fin = campoFin.value;
+        const externos1_inicio = ext1Inicio.value;
+        const externos1_fin = ext1Fin.value;
+        const externos2_inicio = ext2Inicio.value;
+        const externos2_fin = ext2Fin.value;
+
+        if (!nombre) {
+            mostrarAlertaModal('Por favor, especifique el nombre del periodo.', 'error');
+            return;
+        }
+        if (!fecha_inicio || !fecha_fin) {
+            mostrarAlertaModal('Por favor, especifique las fechas de inicio y fin de clases.', 'error');
+            return;
+        }
+        if (!externos1_inicio || !externos1_fin || !externos2_inicio || !externos2_fin) {
+            mostrarAlertaModal('Por favor, especifique las fechas de ambos subperiodos de externos.', 'error');
+            return;
+        }
+
         const datos = {
-            nombre: campoNombre.value.trim(),
-            fecha_inicio: campoInicio.value,
-            fecha_fin: campoFin.value,
-            externos1_inicio: ext1Inicio.value,
-            externos1_fin: ext1Fin.value,
-            externos2_inicio: ext2Inicio.value,
-            externos2_fin: ext2Fin.value
+            nombre,
+            fecha_inicio,
+            fecha_fin,
+            externos1_inicio,
+            externos1_fin,
+            externos2_inicio,
+            externos2_fin
         };
 
         const url = periodoEditando ? `/periodos/${periodoEditando.id}` : '/periodos';
         const metodo = periodoEditando ? 'PUT' : 'POST';
 
-        const respuesta = await fetch(url, {
-            method: metodo,
-            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify(datos)
-        });
+        try {
+            const respuesta = await fetch(url, {
+                method: metodo,
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify(datos)
+            });
 
-        if (respuesta.ok) {
-            ventana.close();
-            periodoEditando = null;
-            cargarPeriodos();
-        } else {
-            const error = await respuesta.json();
-            const lista = error.errors ? Object.values(error.errors).flat().join('\n') : error.message;
-            alert(lista || 'No se pudo guardar');
+            const resultado = await respuesta.json();
+
+            if (respuesta.ok) {
+                ventana.close();
+                periodoEditando = null;
+                mostrarAlertaPagina(resultado.message || 'Periodo guardado correctamente.', 'exito');
+                cargarPeriodos();
+            } else {
+                mostrarAlertaModal(extraerMensajeError(resultado, 'No se pudo guardar.'), 'error');
+            }
+        } catch (err) {
+            mostrarAlertaModal('Error de conexión al guardar el periodo.', 'error');
         }
     });
 

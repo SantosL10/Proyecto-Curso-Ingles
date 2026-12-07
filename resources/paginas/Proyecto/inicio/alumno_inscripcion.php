@@ -26,6 +26,12 @@
             <div class="usuario"><span id="nombreUsuario"></span><div class="avatar"><i class="bi bi-person"></i></div></div>
         </header>
 
+        <!-- Banner de alerta principal de la vista -->
+        <div id="alertaPagina" class="alerta-banner" role="alert">
+            <i id="alertaPaginaIcono" class="bi bi-exclamation-triangle-fill"></i>
+            <span id="alertaPaginaTexto"></span>
+        </div>
+
         <section class="tarjeta">
             <div class="tarjeta-titulo">
                 <h2>Formulario de inscripciones</h2>
@@ -34,7 +40,7 @@
 
             <p id="aviso" hidden style="margin: 0 0 16px; padding: 12px 16px; border-radius: 8px; background: rgba(0,0,0,0.05);"></p>
 
-            <form enctype="multipart/form-data">
+            <form enctype="multipart/form-data" novalidate>
                 <div class="form-rejilla">
                     <div class="campo completo">
                         <label for="tipoRegistro">Tipo de registro</label>
@@ -48,7 +54,8 @@
 
                     <div class="campo">
                         <label for="nivel">Nivel</label>
-                        <select class="select" id="nivel" name="nivel_id"></select>
+                        <input class="input" type="text" id="nivel" readonly placeholder="Calculado automáticamente">
+                        <input type="hidden" id="nivelId" name="nivel_id">
                     </div>
 
                     <div class="campo solo-interno">
@@ -110,8 +117,52 @@
     const aviso = document.getElementById('aviso');
     const guardar = document.getElementById('guardar');
     const estadoForm = document.getElementById('estadoForm');
+    const nivelInput = document.getElementById('nivel');
+    const nivelIdInput = document.getElementById('nivelId');
+    const timersBanner = new WeakMap();
     let datos = {};
     let tipoInicial = 'interno';
+
+    // ---------- Banner ----------
+
+    function mostrarAlertaPagina(mensaje, tipoAlerta = 'error') {
+        const el = document.getElementById('alertaPagina');
+        const iconoEl = document.getElementById('alertaPaginaIcono');
+        const textoEl = document.getElementById('alertaPaginaTexto');
+
+        if (timersBanner.has(el)) {
+            clearTimeout(timersBanner.get(el));
+        }
+
+        textoEl.textContent = mensaje;
+        el.classList.remove('alerta-exito', 'visible');
+
+        if (tipoAlerta === 'exito') {
+            el.classList.add('alerta-exito');
+            iconoEl.className = 'bi bi-check-circle-fill';
+        } else {
+            iconoEl.className = 'bi bi-exclamation-triangle-fill';
+        }
+
+        void el.offsetWidth;
+        el.classList.add('visible');
+
+        const timer = setTimeout(() => {
+            el.classList.remove('visible', 'alerta-exito');
+        }, 10000);
+
+        timersBanner.set(el, timer);
+    }
+
+    function extraerMensajeError(errorData, fallback = 'No se pudo guardar la inscripción.') {
+        if (errorData && errorData.errors) {
+            const primerCampo = Object.keys(errorData.errors)[0];
+            if (primerCampo && errorData.errors[primerCampo][0]) {
+                return errorData.errors[primerCampo][0];
+            }
+        }
+        return (errorData && (errorData.message || errorData.mensaje)) || fallback;
+    }
 
     // Convierte 13:30 (o 13:30:00) en 1:30 PM
     function a12(texto) {
@@ -168,7 +219,8 @@
         aviso.hidden = true;
         guardar.disabled = false;
 
-        llenarSelect(document.getElementById('nivel'), 'Selecciona el nivel', []);
+        nivelInput.value = '';
+        nivelIdInput.value = '';
         llenarSelect(document.getElementById('horario'), 'Selecciona el horario', []);
         llenarSelect(document.getElementById('semestre'), 'Selecciona el semestre',
             Array.from({ length: 12 }, (_, i) => ({ valor: i + 1, texto: `${i + 1}°` })));
@@ -210,20 +262,19 @@
             bloquear(`Ya estás inscrito en ${i.clave} · ${i.nivel}, salón ${i.salon}, de ${a12(i.hora_inicio)} a ${a12(i.hora_fin)} (${estado}).`);
             return;
         }
-        
+
         if (d.bloqueo) {
             bloquear(d.bloqueo);
             return;
-        }        
+        }
 
         if (!d.nivel) {
             bloquear('No hay más niveles disponibles para ti en este tipo de registro.');
             return;
         }
 
-        llenarSelect(document.getElementById('nivel'), 'Selecciona el nivel',
-            [{ valor: d.nivel.id, texto: `${d.nivel.clave} · ${d.nivel.nombre}` }]);
-        document.getElementById('nivel').value = d.nivel.id;
+        nivelInput.value = `${d.nivel.clave} · ${d.nivel.nombre}`;
+        nivelIdInput.value = d.nivel.id;
 
         if (!d.horarios.length) {
             bloquear('Por ahora no hay horarios con lugar disponible para tu nivel.');
@@ -239,23 +290,27 @@
 
     // Carga los datos de los dos tipos
     async function cargar() {
-        const respuestas = await Promise.all(['interno', 'externo'].map(t =>
-            fetch(`/alumno/formulario?tipo=${t}`, { headers: cabeceras }).then(r => r.json())));
+        try {
+            const respuestas = await Promise.all(['interno', 'externo'].map(t =>
+                fetch(`/alumno/formulario?tipo=${t}`, { headers: cabeceras }).then(r => r.json())));
 
-        datos = { interno: respuestas[0], externo: respuestas[1] };
+            datos = { interno: respuestas[0], externo: respuestas[1] };
 
-        // El correo decide su tipo: institucional es interno y personal es externo
-        tipoInicial = datos.interno.correo_institucional ? 'interno' : 'externo';
+            // El correo decide su tipo: institucional es interno y personal es externo
+            tipoInicial = datos.interno.correo_institucional ? 'interno' : 'externo';
 
-        // Si la inscripción de su tipo no está abierta, va a la página de inscripción inactiva
-        if (!datos[tipoInicial].abierto) {
-            window.location.href = '/front/Proyecto/inicio/alumno_inscripcion_inactiva.php';
-            return;
+            // Si la inscripción de su tipo no está abierta, va a la página de inscripción inactiva
+            if (!datos[tipoInicial].abierto) {
+                window.location.href = '/front/Proyecto/inicio/alumno_inscripcion_inactiva.php';
+                return;
+            }
+
+            mostrarTipo();
+            mostrarCampos();
+            pintar();
+        } catch (error) {
+            mostrarAlertaPagina('No se pudo cargar el formulario de inscripción.', 'error');
         }
-
-        mostrarTipo();
-        mostrarCampos();
-        pintar();
     }
 
     // Al presionar "Cancelar" el formulario vuelve a su estado inicial
@@ -286,19 +341,19 @@
             const resultado = await respuesta.json();
 
             if (!respuesta.ok) {
-                const lista = resultado.errors ? Object.values(resultado.errors).flat().join('\n') : resultado.message;
-                alert(lista || 'No se pudo guardar');
+                mostrarAlertaPagina(extraerMensajeError(resultado, 'No se pudo guardar la inscripción.'), 'error');
                 guardar.disabled = false;
                 return;
             }
 
-            alert(resultado.message);
+            mostrarAlertaPagina(resultado.message || 'Inscripción registrada correctamente.', 'exito');
             await cargar();
         } catch (error) {
-            alert('Error de conexión. Intenta de nuevo.');
+            mostrarAlertaPagina('Error de conexión. Intenta de nuevo.', 'error');
             guardar.disabled = false;
         }
     });
+
     cargar();
 </script>
 <script src="/front/login/sesion.js"></script>

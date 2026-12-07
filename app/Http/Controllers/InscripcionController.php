@@ -64,19 +64,37 @@ class InscripcionController extends Controller
                 $this->fallo('Esta inscripción ya fue atendida.');
             }
 
+            $grupo = DB::table('grupos')->where('id', $inscripcion->grupo_id)->lockForUpdate()->first();
+
+            if (! $grupo) {
+                $this->fallo('El grupo asignado no existe.', 404);
+            }
+
+            $ocupados = DB::table('inscripciones')
+                ->where('grupo_id', $grupo->id)
+                ->where('id', '<>', $id)
+                ->where('estado', '<>', 'rechazada')
+                ->count();
+
+            if ($ocupados >= (int) $grupo->cupo) {
+                $this->fallo('El grupo ya alcanzó su cupo máximo.');
+            }
+
             DB::table('inscripciones')->where('id', $id)->update(['estado' => 'aceptada']);
 
-            return response()->json(['message' => 'Inscripción aceptada.']);
+            return response()->json(['message' => 'Inscripción aceptada correctamente.']);
         });
     }
+
     // Rechaza una solicitud de externo y guarda el motivo en su pago
     public function rechazar(Request $request, int $id)
     {
         $datos = $request->validate(
             ['motivo' => ['required', 'string', 'max:255']],
             [
-                'motivo.required' => 'Escribe el motivo del rechazo.',
-                'motivo.max' => 'El motivo no puede pasar de 255 caracteres.',
+                'motivo.required' => 'Por favor, especifique el motivo del rechazo.',
+                'motivo.string'   => 'El motivo del rechazo debe ser texto válido.',
+                'motivo.max'      => 'El motivo del rechazo no debe superar :max caracteres.',
             ]
         );
 
@@ -100,7 +118,7 @@ class InscripcionController extends Controller
             DB::table('pagos')->where('id', $pago->id)->update(['motivo_rechazo' => $datos['motivo']]);
             DB::table('inscripciones')->where('id', $id)->update(['estado' => 'rechazada']);
 
-            return response()->json(['message' => 'Inscripción rechazada.']);
+            return response()->json(['message' => 'Inscripción rechazada correctamente.']);
         });
     }
 
@@ -121,5 +139,4 @@ class InscripcionController extends Controller
     {
         throw new HttpResponseException(response()->json(['message' => $mensaje], $codigo));
     }
-
 }

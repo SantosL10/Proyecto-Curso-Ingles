@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Http\Exceptions\HttpResponseException;
 
 // Formulario de inscripción del alumno
 class AlumnoInscripcionController extends Controller
@@ -324,7 +324,7 @@ class AlumnoInscripcionController extends Controller
                     'estado'        => $estado,
                 ]);
 
-                $mensaje = 'Tu inscripción fué aceptada.';
+                $mensaje = 'Tu inscripción fue aceptada.';
 
                 // 7. Pago del externo: el comprobante va a una carpeta privada
                 if ($tipo === 'externo') {
@@ -404,10 +404,39 @@ class AlumnoInscripcionController extends Controller
         return "Tu inscripción de {$curso} todavía no tiene resultado. Podrás inscribirte cuando tu docente lo registre.";
     }
 
+    private function mensajes(): array
+    {
+        return [
+            'required'    => 'Por favor, especifique :attribute.',
+            'string'      => 'El campo :attribute debe ser texto válido.',
+            'integer'     => 'El campo :attribute debe ser un número entero.',
+            'between'     => 'El campo :attribute debe estar entre :min y :max.',
+            'exists'      => 'El valor seleccionado en :attribute no es válido.',
+            'image'       => 'El campo :attribute debe ser una imagen.',
+            'mimes'       => 'El campo :attribute debe ser de tipo: :values.',
+            'max'         => 'El campo :attribute no debe superar :max.',
+            'comprobante.max' => 'El comprobante no debe superar los 4 MB (4096 KB).',
+        ];
+    }
+
+    private function atributos(): array
+    {
+        return [
+            'nombre'          => 'el nombre completo',
+            'celular'         => 'el celular',
+            'nivel_id'        => 'el nivel',
+            'hora_inicio'     => 'el horario',
+            'numero_control'  => 'el número de control',
+            'semestre'        => 'el semestre',
+            'carrera_id'      => 'la carrera',
+            'referencia_pago' => 'la referencia de pago',
+            'comprobante'     => 'el comprobante de pago',
+        ];
+    }
+
     // Corta el proceso con un mensaje que el formulario puede mostrar
     private function fallo(string $mensaje): never
     {
         throw new HttpResponseException(response()->json(['message' => $mensaje], 422));
     }
-
 }

@@ -72,7 +72,11 @@ class PeriodoController extends Controller
                 ]);
             }
 
-            return response()->json(['id' => $id, 'nombre' => $datos['nombre']], 201);
+            return response()->json([
+                'id'      => $id,
+                'nombre'  => $datos['nombre'],
+                'message' => 'Periodo registrado correctamente.',
+            ], 201);
         });
     }
 
@@ -122,7 +126,7 @@ class PeriodoController extends Controller
                 ]);
             }
 
-            return response()->json(['message' => 'Periodo actualizado.']);
+            return response()->json(['message' => 'Periodo actualizado correctamente.']);
         });
     }
 
@@ -200,7 +204,7 @@ class PeriodoController extends Controller
             DB::table('subperiodos')->where('periodo_id', $periodo)->whereNull('concluido_at')->update(['concluido_at' => now()]);
             DB::table('periodos')->where('id', $periodo)->update(['concluido_at' => now()]);
 
-            return response()->json(['message' => 'Periodo concluido.']);
+            return response()->json(['message' => 'Periodo concluido correctamente.']);
         });
     }
 
@@ -219,7 +223,7 @@ class PeriodoController extends Controller
 
         DB::table('periodos')->where('id', $periodo)->update(['concluido_at' => null]);
 
-        return response()->json(['message' => 'Periodo reabierto.']);
+        return response()->json(['message' => 'Periodo reabierto correctamente.']);
     }
 
     // Concluye un subperiodo de externos; exige que todos sus alumnos tengan resultado
@@ -240,7 +244,7 @@ class PeriodoController extends Controller
 
             DB::table('subperiodos')->where('id', $id)->update(['concluido_at' => now()]);
 
-            return response()->json(['message' => 'Subperiodo concluido.']);
+            return response()->json(['message' => 'Subperiodo concluido correctamente.']);
         });
     }
 
@@ -265,7 +269,7 @@ class PeriodoController extends Controller
 
         DB::table('subperiodos')->where('id', $id)->update(['concluido_at' => null]);
 
-        return response()->json(['message' => 'Subperiodo reabierto.']);
+        return response()->json(['message' => 'Subperiodo reabierto correctamente.']);
     }
 
     // ---------- Apoyos ----------
@@ -358,7 +362,7 @@ class PeriodoController extends Controller
     private function reglas(?int $ignorar = null): array
     {
         return [
-            //'nombre'           => ['required', 'string', 'max:50', 'regex:/^S-[12]-\d{4}$/', Rule::unique('periodos', 'nombre')->ignore($ignorar)],
+            'nombre'           => ['required', 'string', 'max:50', 'regex:/^S-[12]-\d{4}$/', Rule::unique('periodos', 'nombre')->ignore($ignorar)],
             'fecha_inicio'     => ['required', 'date'],
             'fecha_fin'        => ['required', 'date', 'after_or_equal:fecha_inicio'],
             'externos1_inicio' => ['required', 'date', 'after_or_equal:fecha_inicio'],
@@ -370,27 +374,35 @@ class PeriodoController extends Controller
 
     private function mensajesPeriodo(): array
     {
-        return array_merge($this->mensajes(), [
+        return [
+            'required'        => 'Por favor, especifique :attribute.',
+            'date'            => 'El campo :attribute debe ser una fecha válida.',
+            'max'             => 'El campo :attribute no debe superar :max caracteres.',
+            'unique'          => 'Ya existe un periodo con :attribute.',
             'nombre.regex'    => 'El nombre debe tener el formato S-1-2027 o S-2-2027.',
             'after'           => 'El campo :attribute debe ser posterior a :date.',
+            'after_or_equal'  => 'El campo :attribute debe ser igual o posterior a :date.',
             'before_or_equal' => 'El campo :attribute no puede ser posterior a :date.',
-        ]);
+        ];
     }
 
     private function atributosPeriodo(): array
     {
-        return array_merge($this->atributos(), [
-            'externos1_inicio'      => 'inicio de Externos 1',
-            'externos1_fin'         => 'fin de Externos 1',
-            'externos2_inicio'      => 'inicio de Externos 2',
-            'externos2_fin'         => 'fin de Externos 2',
-            'insc_internos_inicio'  => 'inicio de inscripción de internos',
-            'insc_internos_fin'     => 'fin de inscripción de internos',
-            'externos1_insc_inicio' => 'inicio de inscripción de Externos 1',
-            'externos1_insc_fin'    => 'fin de inscripción de Externos 1',
-            'externos2_insc_inicio' => 'inicio de inscripción de Externos 2',
-            'externos2_insc_fin'    => 'fin de inscripción de Externos 2',
-        ]);
+        return [
+            'nombre'                => 'el nombre del periodo',
+            'fecha_inicio'          => 'la fecha de inicio de clases',
+            'fecha_fin'             => 'la fecha de fin de clases',
+            'externos1_inicio'      => 'el inicio de Externos 1',
+            'externos1_fin'         => 'el fin de Externos 1',
+            'externos2_inicio'      => 'el inicio de Externos 2',
+            'externos2_fin'         => 'el fin de Externos 2',
+            'insc_internos_inicio'  => 'el inicio de inscripción de internos',
+            'insc_internos_fin'     => 'el fin de inscripción de internos',
+            'externos1_insc_inicio' => 'el inicio de inscripción de Externos 1',
+            'externos1_insc_fin'    => 'el fin de inscripción de Externos 1',
+            'externos2_insc_inicio' => 'el inicio de inscripción de Externos 2',
+            'externos2_insc_fin'    => 'el fin de inscripción de Externos 2',
+        ];
     }
 
     // Corta el proceso con un mensaje que la pantalla puede mostrar
