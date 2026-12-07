@@ -299,7 +299,6 @@
             grupoBotones.append(
                 boton('editar', g.id, 'bi-pencil', 'Editar grupo'),
                 boton('docente', g.id, 'bi-person-plus', 'Asignar docente'),
-                boton('lista', g.id, 'bi-list-ul', 'Lista de inscritos'),
                 boton('estado', g.id, 'bi-power', tituloEstado)
             );
             celdaAcciones.appendChild(grupoBotones);

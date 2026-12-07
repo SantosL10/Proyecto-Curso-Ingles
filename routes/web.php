@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\GrupoController;
 use App\Http\Controllers\NivelController;
+use App\Http\Controllers\DocenteController;
 use App\Http\Controllers\PeriodoController;
 use App\Http\Controllers\UsuarioController;
 use App\Http\Controllers\AcreditacionController;
@@ -65,6 +66,13 @@ Route::middleware(['auth', 'activo'])->group(function () {
     Route::middleware('rol:alumno')->group(function () {
         Route::get('/alumno/formulario', [AlumnoInscripcionController::class, 'formulario'])->name('alumno.formulario');
         Route::post('/alumno/inscripcion', [AlumnoInscripcionController::class, 'guardar'])->name('alumno.inscripcion');
+    });
+
+    // Docentes: sus grupos y el resultado de sus alumnos
+    Route::middleware('rol:docente')->group(function () {
+        Route::get('/docente/grupos', [DocenteController::class, 'grupos'])->name('docente.grupos');
+        Route::get('/docente/grupos/{grupo}/alumnos', [DocenteController::class, 'alumnos'])->whereNumber('grupo')->name('docente.alumnos');
+        Route::put('/docente/inscripciones/{id}/resultado', [DocenteController::class, 'resultado'])->whereNumber('id')->name('docente.resultado');
     });
 
     // Páginas del front, según el rol
