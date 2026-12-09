@@ -269,6 +269,24 @@
     const cabeceras = { 'Accept': 'application/json' };
     const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
     const timersBanner = new WeakMap();
+    let esConsulta = false;
+
+    async function obtenerRolSesion() {
+        try {
+            const resp = await fetch('/sesion', { headers: { 'Accept': 'application/json' } });
+            if (resp.ok) {
+                const usuario = await resp.json();
+                esConsulta = usuario?.rol === 'consulta';
+            }
+        } catch (e) {
+            esConsulta = false;
+        }
+
+        if (esConsulta) {
+            document.getElementById('guardarFechas')?.remove();
+            document.querySelectorAll('#externos th.centro').forEach(th => th.remove());
+        }
+    }
 
     // ---------- Banners ----------
 
@@ -381,7 +399,7 @@
             fila.appendChild(celda);
         });
 
-        if (!conAcciones) {
+        if (!conAcciones || esConsulta) {
             cuerpo.appendChild(fila);
             return;
         }
@@ -552,6 +570,8 @@
 
     // Abre el detalle de una solicitud; si va a aceptar, muestra el botón Aceptar
     function abrirDetalle(i, aceptando) {
+        if (esConsulta) return;
+
         inscripcionDetalle = i;
         ocultarBanner(document.getElementById('alertaModalDetalle'));
 
@@ -579,6 +599,8 @@
 
     // Botón "Ver comprobante": abre la imagen en grande en otra ventana
     document.getElementById('verComprobante').addEventListener('click', () => {
+        if (esConsulta || !inscripcionDetalle) return;
+
         document.getElementById('referenciaComprobante').textContent =
             `Referencia de pago: ${inscripcionDetalle.referencia || '-'}`;
 
@@ -590,7 +612,7 @@
 
     // Confirmar: acepta la solicitud en el grupo que ya tiene
     document.getElementById('confirmarAceptar').addEventListener('click', async () => {
-        if (!inscripcionDetalle) return;
+        if (esConsulta || !inscripcionDetalle) return;
 
         try {
             const respuesta = await fetch(`/inscripciones/${inscripcionDetalle.id}/aceptar`, {
@@ -620,6 +642,8 @@
 
     // Abre la ventana de rechazo con el nombre del alumno y el motivo vacío
     function abrirRechazar(i) {
+        if (esConsulta) return;
+
         inscripcionRechazo = i;
         ocultarBanner(document.getElementById('alertaModalRechazar'));
         ventanaRechazar.querySelector('.resumen b').textContent = i.nombre;
@@ -629,7 +653,7 @@
 
     // Confirmar: rechaza la solicitud y guarda el motivo
     document.getElementById('confirmarRechazar').addEventListener('click', async () => {
-        if (!inscripcionRechazo) return;
+        if (esConsulta || !inscripcionRechazo) return;
 
         const motivo = campoMotivo.value.trim();
         if (!motivo) {
@@ -689,12 +713,20 @@
         document.getElementById('estadoExternos2').textContent = s2 ? textoInscripcion[s2.inscripcion] : '-';
 
         // Un periodo concluido no se puede cambiar: hay que reabrirlo en Periodos
-        const bloqueado = !!p.concluido_at;
-        camposFechas.forEach(id => document.getElementById(id).disabled = bloqueado);
+        const bloqueado = !!p.concluido_at || esConsulta;
+        camposFechas.forEach(id => {
+            const campo = document.getElementById(id);
+            campo.disabled = !!p.concluido_at;
+            campo.readOnly = esConsulta;
+        });
 
         const botonGuardar = document.getElementById('guardarFechas');
-        botonGuardar.disabled = bloqueado;
-        botonGuardar.title = bloqueado ? 'El periodo está concluido. Reábrelo en Periodos para cambiar sus fechas.' : '';
+        if (botonGuardar) {
+            botonGuardar.disabled = bloqueado;
+            botonGuardar.title = p.concluido_at
+                ? 'El periodo está concluido. Reábrelo en Periodos para cambiar sus fechas.'
+                : '';
+        }
     }
 
     // Trae los periodos, llena el selector y muestra el elegido
@@ -744,7 +776,9 @@
     selPeriodo.addEventListener('change', pintarControl);
 
     // Guardar las fechas del periodo elegido: internos y las de cada subperiodo de externos
-    document.getElementById('guardarFechas').addEventListener('click', async () => {
+    document.getElementById('guardarFechas')?.addEventListener('click', async () => {
+        if (esConsulta) return;
+
         const p = periodoElegido();
 
         if (!p) {
@@ -789,9 +823,12 @@
         if (cerrar) cerrar.closest('dialog').close();
     });
 
-    cargarInscripciones();
-    cargarControl();
-    cargarFiltroNiveles();
+    (async () => {
+        await obtenerRolSesion();
+        cargarInscripciones();
+        cargarControl();
+        cargarFiltroNiveles();
+    })();
 </script>
 <script src="/front/login/sesion.js"></script>
 </body>

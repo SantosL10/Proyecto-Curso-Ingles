@@ -37,7 +37,7 @@
 
         <div class="herramientas">
             <div class="buscador"><i class="bi bi-search"></i><input class="input" type="search" id="buscarUsuario" placeholder="Buscar usuario"></div>
-            <button class="btn btn-borde" id="ordenarNombre">Nombre <i class="bi bi-arrow-down-up"></i></button>
+            <button type="button" class="btn btn-borde" id="ordenarNombre">Nombre <i class="bi bi-arrow-down-up"></i></button>
             <button type="button" class="btn btn-amarillo separar" id="abrirAgregar"><i class="bi bi-plus-lg"></i> Agregar</button>
         </div>
 
@@ -119,6 +119,24 @@
     let usuarioEditando = null;
     let idUsuarioActual = null;
     let existeAdmin = false;
+    let esConsulta = false;
+
+    async function obtenerRolSesion() {
+        try {
+            const resp = await fetch('/sesion', { headers: { 'Accept': 'application/json' } });
+            if (resp.ok) {
+                const usuario = await resp.json();
+                esConsulta = usuario?.rol === 'consulta';
+            }
+        } catch (e) {
+            esConsulta = false;
+        }
+
+        if (esConsulta) {
+            document.getElementById('abrirAgregar')?.remove();
+            document.querySelector('th.centro')?.remove();
+        }
+    }
 
     function pintarBanner(el, iconoEl, textoEl, mensaje, tipo = 'error') {
         textoEl.textContent = mensaje;
@@ -170,6 +188,8 @@
     }
 
     function abrirVentana(u) {
+        if (esConsulta) return;
+
         usuarioEditando = u;
         document.getElementById('formUsuario').reset();
         ocultarBanner(document.getElementById('alertaModal'));
@@ -183,7 +203,6 @@
             : 'Contraseña';
 
         const selectAcceso = document.getElementById('acceso');
-        // Asegura que 'admin' nunca aparezca como opción seleccionable
         const opcionAdmin = selectAcceso.querySelector('option[value="admin"]');
         if (opcionAdmin) opcionAdmin.remove();
 
@@ -198,13 +217,13 @@
         ventana.showModal();
     }
 
-document.getElementById('abrirAgregar').addEventListener('click', () => abrirVentana(null));
-
+    document.getElementById('abrirAgregar')?.addEventListener('click', () => abrirVentana(null));
     document.getElementById('cerrarAgregar').addEventListener('click', () => ventana.close());
     document.getElementById('cancelarAgregar').addEventListener('click', () => ventana.close());
 
-// Activar directo; pedir confirmación con SweetAlert2 SOLO al desactivar
     async function cambiarEstado(u) {
+        if (esConsulta) return;
+
         if (idUsuarioActual !== null && Number(u.id) === Number(idUsuarioActual)) {
             mostrarAlertaPagina('No puedes desactivar tu propio usuario.', 'error');
             return;
@@ -244,7 +263,6 @@ document.getElementById('abrirAgregar').addEventListener('click', () => abrirVen
         }
     }
 
-    // Cargar la tabla
     async function cargarUsuarios() {
         try {
             const respuesta = await fetch('/usuarios', { headers: { 'Accept': 'application/json' } });
@@ -267,38 +285,40 @@ document.getElementById('abrirAgregar').addEventListener('click', () => abrirVen
 
                 if (!u.activo) fila.style.opacity = '0.5';
 
-                const acciones = document.createElement('td');
-                acciones.className = 'centro';
+                if (!esConsulta) {
+                    const acciones = document.createElement('td');
+                    acciones.className = 'centro';
 
-                const grupo = document.createElement('div');
-                grupo.style.display = 'flex';
-                grupo.style.justifyContent = 'center';
-                grupo.style.gap = '8px';
+                    const grupo = document.createElement('div');
+                    grupo.style.display = 'flex';
+                    grupo.style.justifyContent = 'center';
+                    grupo.style.gap = '8px';
 
-                const botonEditar = document.createElement('button');
-                botonEditar.type = 'button';
-                botonEditar.className = 'btn-icono';
-                botonEditar.title = 'Editar';
-                botonEditar.innerHTML = '<i class="bi bi-pencil"></i>';
-                botonEditar.addEventListener('click', () => abrirVentana(u));
-                grupo.appendChild(botonEditar);
+                    const botonEditar = document.createElement('button');
+                    botonEditar.type = 'button';
+                    botonEditar.className = 'btn-icono';
+                    botonEditar.title = 'Editar';
+                    botonEditar.innerHTML = '<i class="bi bi-pencil"></i>';
+                    botonEditar.addEventListener('click', () => abrirVentana(u));
+                    grupo.appendChild(botonEditar);
 
-                // No mostrar botón de desactivar/activar para el propio usuario en sesión
-                const esMiPropioUsuario = idUsuarioActual !== null && Number(u.id) === Number(idUsuarioActual);
-                if (!esMiPropioUsuario) {
-                    const botonEstado = document.createElement('button');
-                    botonEstado.type = 'button';
-                    botonEstado.className = 'btn-icono';
-                    botonEstado.title = u.activo ? 'Desactivar' : 'Activar';
-                    botonEstado.innerHTML = u.activo
-                        ? '<i class="bi bi-person-x"></i>'
-                        : '<i class="bi bi-person-check"></i>';
-                    botonEstado.addEventListener('click', () => cambiarEstado(u));
-                    grupo.appendChild(botonEstado);
+                    const esMiPropioUsuario = idUsuarioActual !== null && Number(u.id) === Number(idUsuarioActual);
+                    if (!esMiPropioUsuario) {
+                        const botonEstado = document.createElement('button');
+                        botonEstado.type = 'button';
+                        botonEstado.className = 'btn-icono';
+                        botonEstado.title = u.activo ? 'Desactivar' : 'Activar';
+                        botonEstado.innerHTML = u.activo
+                            ? '<i class="bi bi-person-x"></i>'
+                            : '<i class="bi bi-person-check"></i>';
+                        botonEstado.addEventListener('click', () => cambiarEstado(u));
+                        grupo.appendChild(botonEstado);
+                    }
+
+                    acciones.appendChild(grupo);
+                    fila.appendChild(acciones);
                 }
 
-                acciones.appendChild(grupo);
-                fila.appendChild(acciones);
                 cuerpo.appendChild(fila);
             });
 
@@ -308,10 +328,14 @@ document.getElementById('abrirAgregar').addEventListener('click', () => abrirVen
         }
     }
 
-    cargarUsuarios();
+    (async () => {
+        await obtenerRolSesion();
+        await cargarUsuarios();
+    })();
 
-// Guardar o editar directo 
     document.getElementById('guardarUsuario').addEventListener('click', async () => {
+        if (esConsulta) return;
+
         const nombre = document.getElementById('nombre').value.trim();
         const email = document.getElementById('user').value.trim();
         const password = document.getElementById('password').value;
@@ -368,7 +392,6 @@ document.getElementById('abrirAgregar').addEventListener('click', () => abrirVen
         }
     });
 
-    // Buscador
     document.getElementById('buscarUsuario').addEventListener('input', (e) => {
         const texto = e.target.value.toLowerCase();
         const filas = document.querySelectorAll('#tablaUsuarios tr');
@@ -383,7 +406,6 @@ document.getElementById('abrirAgregar').addEventListener('click', () => abrirVen
         document.querySelector('.contador').textContent = visibles;
     });
 
-    // Ordenar por nombre
     let ordenAscendente = true;
 
     document.getElementById('ordenarNombre').addEventListener('click', () => {

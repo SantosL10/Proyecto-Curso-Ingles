@@ -141,7 +141,8 @@
     const cabeceras = { 'Accept': 'application/json' };
     let periodos = [];
     let periodoEditando = null;
-    let orden = 0; // 0 = como llega del servidor, 1 = A-Z, -1 = Z-A
+    let orden = 0;
+    let esConsulta = false;
     const timersBanner = new WeakMap();
 
     const estados = { proximo: 'Próximo', actual: 'Actual', concluido: 'Concluido' };
@@ -155,7 +156,22 @@
     const ext2Inicio = document.getElementById('ext2Inicio');
     const ext2Fin = document.getElementById('ext2Fin');
 
-    // ---------- Banners ----------
+    async function obtenerRolSesion() {
+        try {
+            const resp = await fetch('/sesion', { headers: { 'Accept': 'application/json' } });
+            if (resp.ok) {
+                const usuario = await resp.json();
+                esConsulta = usuario?.rol === 'consulta';
+            }
+        } catch (e) {
+            esConsulta = false;
+        }
+
+        if (esConsulta) {
+            document.getElementById('abrirAgregar')?.remove();
+            document.querySelector('th.centro')?.remove();
+        }
+    }
 
     function pintarBanner(el, iconoEl, textoEl, mensaje, tipo = 'error') {
         if (timersBanner.has(el)) {
@@ -219,9 +235,6 @@
         return (errorData && (errorData.message || errorData.mensaje)) || fallback;
     }
 
-    // ---------- Fechas ----------
-
-    // Convierte 2027-02-01 en 01/02/2027
     function formatoFecha(texto) {
         if (!texto) return '-';
         const [anio, mes, dia] = texto.slice(0, 10).split('-');
@@ -241,8 +254,6 @@
         return new Date(utc(texto) + dias * 86400000).toISOString().slice(0, 10);
     }
 
-    // ---------- Piezas de la tabla ----------
-
     function celda(contenido) {
         const td = document.createElement('td');
         if (contenido instanceof Node) {
@@ -253,7 +264,6 @@
         return td;
     }
 
-    // Estado en texto simple; "Por concluir" en rojo si ya pasó la fecha de fin y nadie lo ha concluido
     function textoEstado(item) {
         const caja = document.createElement('span');
         caja.textContent = estados[item.estado];
@@ -300,7 +310,6 @@
         return td;
     }
 
-    // Fila del periodo (internos)
     function filaPeriodo(cuerpo, p) {
         const concluido = !!p.concluido_at;
         const fila = document.createElement('tr');
@@ -308,65 +317,71 @@
         const nombre = document.createElement('b');
         nombre.textContent = p.nombre;
 
-        const botonCambio = concluido
-            ? botonAccion('bi-arrow-counterclockwise', 'Reabrir periodo',
-                () => cambiar(`/periodos/${p.id}/reabrir`, `¿Reabrir el periodo ${p.nombre}?`, false))
-            : botonAccion('bi-check2-circle', 'Concluir periodo',
-                () => cambiar(
-                    `/periodos/${p.id}/concluir`,
-                    `¿Concluir el periodo ${p.nombre}?`,
-                    true,
-                    'También se concluirán sus dos subperiodos de externos. Todos los alumnos deben tener su resultado.'
-                ));
-
         fila.append(
             celda(nombre),
             celda(formatoFecha(p.fecha_inicio)),
             celda(formatoFecha(p.fecha_fin)),
             celda(p.inscripcion_configurada ? 'Configurada' : 'Sin configurar'),
-            celda(textoEstado(p)),
-            celdaAcciones([
+            celda(textoEstado(p))
+        );
+
+        if (!esConsulta) {
+            const botonCambio = concluido
+                ? botonAccion('bi-arrow-counterclockwise', 'Reabrir periodo',
+                    () => cambiar(`/periodos/${p.id}/reabrir`, `¿Reabrir el periodo ${p.nombre}?`, false))
+                : botonAccion('bi-check2-circle', 'Concluir periodo',
+                    () => cambiar(
+                        `/periodos/${p.id}/concluir`,
+                        `¿Concluir el periodo ${p.nombre}?`,
+                        true,
+                        'También se concluirán sus dos subperiodos de externos. Todos los alumnos deben tener su resultado.'
+                    ));
+
+            fila.appendChild(celdaAcciones([
                 botonAccion('bi-pencil', concluido ? 'Reábrelo para editarlo' : 'Editar', () => abrirVentana(p), concluido),
                 botonCambio
-            ])
-        );
+            ]));
+        }
 
         cuerpo.appendChild(fila);
     }
 
-    // Fila de un subperiodo de externos
     function filaSubperiodo(cuerpo, p, s) {
         const concluido = !!s.concluido_at;
         const fila = document.createElement('tr');
         fila.className = 'fila-sub';
-
-        const botonCambio = concluido
-            ? botonAccion('bi-arrow-counterclockwise',
-                p.concluido_at ? 'Reabre primero el periodo' : 'Reabrir subperiodo',
-                () => cambiar(`/subperiodos/${s.id}/reabrir`, `¿Reabrir ${s.nombre}?`, false),
-                !!p.concluido_at)
-            : botonAccion('bi-check2-circle', 'Concluir subperiodo',
-                () => cambiar(
-                    `/subperiodos/${s.id}/concluir`,
-                    `¿Concluir ${s.nombre}?`,
-                    true,
-                    'Todos sus alumnos deben tener su resultado.'
-                ));
 
         fila.append(
             celda(s.nombre),
             celda(formatoFecha(s.fecha_inicio)),
             celda(formatoFecha(s.fecha_fin)),
             celda(textoInscripcion[s.inscripcion]),
-            celda(textoEstado(s)),
-            celdaAcciones([botonCambio])
+            celda(textoEstado(s))
         );
+
+        if (!esConsulta) {
+            const botonCambio = concluido
+                ? botonAccion('bi-arrow-counterclockwise',
+                    p.concluido_at ? 'Reabre primero el periodo' : 'Reabrir subperiodo',
+                    () => cambiar(`/subperiodos/${s.id}/reabrir`, `¿Reabrir ${s.nombre}?`, false),
+                    !!p.concluido_at)
+                : botonAccion('bi-check2-circle', 'Concluir subperiodo',
+                    () => cambiar(
+                        `/subperiodos/${s.id}/concluir`,
+                        `¿Concluir ${s.nombre}?`,
+                        true,
+                        'Todos sus alumnos deben tener su resultado.'
+                    ));
+
+            fila.appendChild(celdaAcciones([botonCambio]));
+        }
 
         cuerpo.appendChild(fila);
     }
 
-    // Concluir (con SweetAlert2) o reabrir (directo); muestra resultado en banner
     async function cambiar(url, tituloConfirmacion, pedirConfirmacion = false, detalle = '') {
+        if (esConsulta) return;
+
         if (pedirConfirmacion) {
             const confirmacion = await Swal.fire({
                 title: tituloConfirmacion,
@@ -397,9 +412,6 @@
         }
     }
 
-    // ---------- Lista ----------
-
-    // Dibuja la tabla con el buscador y el orden aplicados
     function pintar() {
         const texto = document.getElementById('buscarPeriodo').value.trim().toLowerCase();
         const cuerpo = document.getElementById('tablaPeriodos');
@@ -444,14 +456,10 @@
         pintar();
     });
 
-    // ---------- Agregar / Editar ----------
-
-    // Pone un valor, salvo que el campo esté bloqueado (subperiodo ya concluido)
     function poner(campo, valor) {
         if (!campo.disabled) campo.value = valor;
     }
 
-    // Propone dividir el periodo a la mitad entre Externos 1 y Externos 2
     function sugerirSubperiodos() {
         const inicio = campoInicio.value;
         const fin = campoFin.value;
@@ -467,8 +475,9 @@
         poner(ext2Fin, fin);
     }
 
-    // Abre la ventana vacía (Agregar) o con los datos del periodo (Editar)
     function abrirVentana(p) {
+        if (esConsulta) return;
+
         periodoEditando = p;
         document.getElementById('formPeriodo').reset();
         ocultarBanner(document.getElementById('alertaModal'));
@@ -499,17 +508,17 @@
         ventana.showModal();
     }
 
-    document.getElementById('abrirAgregar').addEventListener('click', () => abrirVentana(null));
+    document.getElementById('abrirAgregar')?.addEventListener('click', () => abrirVentana(null));
     document.getElementById('cerrarAgregar').addEventListener('click', () => ventana.close());
     document.getElementById('cancelarAgregar').addEventListener('click', () => ventana.close());
 
-    // Al agregar, las fechas de los subperiodos se proponen solas
     [campoInicio, campoFin].forEach(c => c.addEventListener('change', () => {
         if (!periodoEditando) sugerirSubperiodos();
     }));
 
-    // Guardar (crea o edita según el caso) directo con banners
     document.getElementById('guardarPeriodo').addEventListener('click', async () => {
+        if (esConsulta) return;
+
         const nombre = campoNombre.value.trim();
         const fecha_inicio = campoInicio.value;
         const fecha_fin = campoFin.value;
@@ -566,7 +575,10 @@
         }
     });
 
-    cargarPeriodos();
+    (async () => {
+        await obtenerRolSesion();
+        await cargarPeriodos();
+    })();
 </script>
 <script src="/front/login/sesion.js"></script>
 </body>

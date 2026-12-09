@@ -154,6 +154,23 @@
     const cabeceras = { 'Accept': 'application/json' };
     const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
     const timersBanner = new WeakMap();
+    let esConsulta = false;
+
+    async function obtenerRolSesion() {
+        try {
+            const resp = await fetch('/sesion', { headers: { 'Accept': 'application/json' } });
+            if (resp.ok) {
+                const usuario = await resp.json();
+                esConsulta = usuario?.rol === 'consulta';
+            }
+        } catch (e) {
+            esConsulta = false;
+        }
+
+        if (esConsulta) {
+            document.querySelectorAll('th.centro').forEach(th => th.remove());
+        }
+    }
 
     // ---------- Banners ----------
 
@@ -243,26 +260,29 @@
             fila.appendChild(celda);
         });
 
-        const acciones = document.createElement('td');
-        acciones.className = 'centro';
+        if (!esConsulta) {
+            const acciones = document.createElement('td');
+            acciones.className = 'centro';
 
-        const boton = document.createElement('button');
-        boton.type = 'button';
-        boton.className = 'btn-icono';
-        boton.innerHTML = '<i class="bi bi-bar-chart-steps"></i>';
+            const boton = document.createElement('button');
+            boton.type = 'button';
+            boton.className = 'btn-icono';
+            boton.innerHTML = '<i class="bi bi-bar-chart-steps"></i>';
 
-        if (!alumno.puede_asignar_nivel) {
-            boton.disabled = true;
-            boton.title = alumno.motivo_bloqueo || 'No disponible';
-            boton.style.opacity = '0.35';
-            boton.style.cursor = 'not-allowed';
-        } else {
-            boton.title = 'Asignar nivel';
-            boton.addEventListener('click', () => abrirNivel(alumno));
+            if (!alumno.puede_asignar_nivel) {
+                boton.disabled = true;
+                boton.title = alumno.motivo_bloqueo || 'No disponible';
+                boton.style.opacity = '0.35';
+                boton.style.cursor = 'not-allowed';
+            } else {
+                boton.title = 'Asignar nivel';
+                boton.addEventListener('click', () => abrirNivel(alumno));
+            }
+
+            acciones.appendChild(boton);
+            fila.appendChild(acciones);
         }
 
-        acciones.appendChild(boton);
-        fila.appendChild(acciones);
         cuerpo.appendChild(fila);
     }
 
@@ -332,13 +352,14 @@
 
     // Abre la ventana con el alumno de la fila y los niveles de su tipo
     function abrirNivel(a) {
+        if (esConsulta) return;
+
         alumnoElegido = a;
         ocultarBanner(document.getElementById('alertaModal'));
 
         document.getElementById('alumnoElegido').textContent = `${a.nombre} (${a.tipo})`;
         document.getElementById('ultimoNivel').textContent = a.ultimo_nivel || 'Ninguno';
 
-        // A los internos se les avisa hasta cuándo pueden recibir nivel
         const aviso = document.getElementById('avisoCambio');
         aviso.hidden = !a.asignar_hasta;
         if (a.asignar_hasta) {
@@ -362,7 +383,7 @@
 
     // Confirmar: pide confirmación enfrente del dialog y acredita los niveles anteriores al elegido
     document.getElementById('confirmarNivel').addEventListener('click', async () => {
-        if (!alumnoElegido) return;
+        if (esConsulta || !alumnoElegido) return;
 
         if (!selNivelAsignar.value) {
             mostrarAlertaModal('Por favor, seleccione el nivel que va a cursar.', 'error');
@@ -413,8 +434,11 @@
         if (cerrar) cerrar.closest('dialog').close();
     });
 
-    cargarNiveles();
-    cargarAlumnos();
+    (async () => {
+        await obtenerRolSesion();
+        await cargarNiveles();
+        await cargarAlumnos();
+    })();
 </script>
 <script src="/front/login/sesion.js"></script>
 </body>

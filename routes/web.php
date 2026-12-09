@@ -32,11 +32,12 @@ Route::middleware(['auth', 'activo'])->group(function () {
         Route::get('/docentes', [GrupoController::class, 'docentes'])->name('docentes.index');
         Route::get('/inscripciones', [InscripcionController::class, 'index'])->name('inscripciones.index');
         Route::get('/alumnos', [AcreditacionController::class, 'index'])->name('alumnos.index');
-        Route::get('/inscripciones/{id}/comprobante', [InscripcionController::class, 'comprobante'])->whereNumber('id')->name('inscripciones.comprobante');
     });
 
-    // Cambios: solo admin
+    // Cambios y comprobantes: solo admin
     Route::middleware('rol:admin')->group(function () {
+        Route::get('/inscripciones/{id}/comprobante', [InscripcionController::class, 'comprobante'])->whereNumber('id')->name('inscripciones.comprobante');
+
         Route::post('/usuarios', [UsuarioController::class, 'store'])->name('usuarios.store');
         Route::put('/usuarios/{usuario}', [UsuarioController::class, 'update'])->name('usuarios.update');
         Route::patch('/usuarios/{usuario}/activo', [UsuarioController::class, 'cambiarEstado'])->name('usuarios.estado');

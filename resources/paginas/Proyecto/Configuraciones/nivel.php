@@ -117,7 +117,25 @@
 <script>
     const ventana = document.getElementById('ventanaAgregar');
     let nivelEditando = null;
+    let esConsulta = false;
     const timersBanner = new WeakMap();
+
+    async function obtenerRolSesion() {
+        try {
+            const resp = await fetch('/sesion', { headers: { 'Accept': 'application/json' } });
+            if (resp.ok) {
+                const usuario = await resp.json();
+                esConsulta = usuario?.rol === 'consulta';
+            }
+        } catch (e) {
+            esConsulta = false;
+        }
+
+        if (esConsulta) {
+            document.getElementById('abrirAgregar')?.remove();
+            document.querySelector('th.centro')?.remove();
+        }
+    }
 
     function pintarBanner(el, iconoEl, textoEl, mensaje, tipo = 'error') {
         if (timersBanner.has(el)) {
@@ -181,8 +199,9 @@
         return (errorData && (errorData.message || errorData.mensaje)) || fallback;
     }
 
-    // Abre el modal vacío (Agregar) o con los datos del nivel (Editar)
     function abrirVentana(n) {
+        if (esConsulta) return;
+
         nivelEditando = n;
         document.getElementById('formNivel').reset();
         ocultarBanner(document.getElementById('alertaModal'));
@@ -201,11 +220,10 @@
         ventana.showModal();
     }
 
-    document.getElementById('abrirAgregar').addEventListener('click', () => abrirVentana(null));
+    document.getElementById('abrirAgregar')?.addEventListener('click', () => abrirVentana(null));
     document.getElementById('cerrarAgregar').addEventListener('click', () => ventana.close());
     document.getElementById('cancelarAgregar').addEventListener('click', () => ventana.close());
 
-    // Llena la tabla con los niveles que vienen de Laravel
     async function cargarNiveles() {
         try {
             const respuesta = await fetch('/niveles', { headers: { 'Accept': 'application/json' } });
@@ -225,25 +243,29 @@
                 const celdaTipo = document.createElement('td');
                 celdaTipo.textContent = n.tipo.charAt(0).toUpperCase() + n.tipo.slice(1);
 
-                const celdaAcciones = document.createElement('td');
-                celdaAcciones.className = 'centro';
+                fila.append(celdaClave, celdaNombre, celdaTipo);
 
-                const grupo = document.createElement('div');
-                grupo.style.display = 'flex';
-                grupo.style.justifyContent = 'center';
-                grupo.style.gap = '8px';
+                if (!esConsulta) {
+                    const celdaAcciones = document.createElement('td');
+                    celdaAcciones.className = 'centro';
 
-                const botonEditar = document.createElement('button');
-                botonEditar.type = 'button';
-                botonEditar.className = 'btn-icono';
-                botonEditar.title = 'Editar';
-                botonEditar.innerHTML = '<i class="bi bi-pencil"></i>';
-                botonEditar.addEventListener('click', () => abrirVentana(n));
+                    const grupo = document.createElement('div');
+                    grupo.style.display = 'flex';
+                    grupo.style.justifyContent = 'center';
+                    grupo.style.gap = '8px';
 
-                grupo.appendChild(botonEditar);
-                celdaAcciones.appendChild(grupo);
+                    const botonEditar = document.createElement('button');
+                    botonEditar.type = 'button';
+                    botonEditar.className = 'btn-icono';
+                    botonEditar.title = 'Editar';
+                    botonEditar.innerHTML = '<i class="bi bi-pencil"></i>';
+                    botonEditar.addEventListener('click', () => abrirVentana(n));
 
-                fila.append(celdaClave, celdaNombre, celdaTipo, celdaAcciones);
+                    grupo.appendChild(botonEditar);
+                    celdaAcciones.appendChild(grupo);
+                    fila.appendChild(celdaAcciones);
+                }
+
                 tbody.appendChild(fila);
             });
 
@@ -253,10 +275,14 @@
         }
     }
 
-    cargarNiveles();
+    (async () => {
+        await obtenerRolSesion();
+        await cargarNiveles();
+    })();
 
-    // Guardar (crea o edita según el caso) directo con banners
     document.getElementById('guardarNivel').addEventListener('click', async () => {
+        if (esConsulta) return;
+
         const clave = document.getElementById('clave').value.trim();
         const tipo = document.getElementById('tipo').value;
         const nombre = document.getElementById('nombre').value.trim();
@@ -305,7 +331,6 @@
         }
     });
 
-    // Buscador
     document.getElementById('buscarNivel').addEventListener('input', (e) => {
         const texto = e.target.value.toLowerCase();
         let visibles = 0;
@@ -319,7 +344,6 @@
         document.getElementById('contadorNiveles').textContent = visibles + ' niveles';
     });
 
-    // Ordenar por columna (0 = Clave, 1 = Nombre, 2 = Tipo)
     const direcciones = { 0: true, 1: true, 2: true };
 
     function ordenarPor(columna) {

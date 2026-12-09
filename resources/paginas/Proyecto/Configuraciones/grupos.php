@@ -190,11 +190,26 @@
     const timersBanner = new WeakMap();
     let grupos = [];
     let periodos = [];
+    let esConsulta = false;
 
-    // Cada botón de la tabla llama a la función que se registre aquí con su nombre
     const acciones = {};
 
-    // ---------- Banners ----------
+    async function obtenerRolSesion() {
+        try {
+            const resp = await fetch('/sesion', { headers: { 'Accept': 'application/json' } });
+            if (resp.ok) {
+                const usuario = await resp.json();
+                esConsulta = usuario?.rol === 'consulta';
+            }
+        } catch (e) {
+            esConsulta = false;
+        }
+
+        if (esConsulta) {
+            document.getElementById('abrirAgregar')?.remove();
+            document.querySelector('th.centro')?.remove();
+        }
+    }
 
     function pintarBanner(el, iconoEl, textoEl, mensaje, tipo = 'error') {
         if (timersBanner.has(el)) {
@@ -268,9 +283,6 @@
         return (errorData && (errorData.message || errorData.mensaje)) || fallback;
     }
 
-    // ---------- Utilidades ----------
-
-    // Convierte 13:30 (o 13:30:00) en 1:30 PM
     function a12(texto) {
         const [h, m] = texto.slice(0, 5).split(':').map(Number);
         const sufijo = h >= 12 ? 'PM' : 'AM';
@@ -278,13 +290,11 @@
         return `${h12}:${String(m).padStart(2, '0')} ${sufijo}`;
     }
 
-    // Convierte 2027-02-01 en 01/02
     function fechaCorta(texto) {
         const [, mes, dia] = texto.slice(0, 10).split('-');
         return `${dia}/${mes}`;
     }
 
-    // Llena un select con opciones (sin usar innerHTML)
     function llenarSelect(select, textoInicial, items, etiqueta) {
         select.innerHTML = '';
         const inicial = document.createElement('option');
@@ -300,7 +310,6 @@
         });
     }
 
-    // Botón con icono de una fila; guarda qué acción hace y de qué grupo es
     function boton(accion, id, icono, titulo, rojo) {
         const b = document.createElement('button');
         b.type = 'button';
@@ -318,7 +327,6 @@
         return b;
     }
 
-    // Celda de inscritos: "1 / 30" y, si aplica, "Lleno" o "Casi lleno"
     function celdaInscritos(g) {
         const celda = document.createElement('td');
         const registrados = Number(g.registrados);
@@ -335,7 +343,6 @@
         return celda;
     }
 
-    // Pinta la tabla según periodo, tipo, subperiodo y buscador
     function pintarTabla() {
         const texto = buscar.value.toLowerCase();
         const cuerpo = document.getElementById('tablaGrupos');
@@ -377,27 +384,31 @@
                 celdaDocente.style.opacity = '0.6';
             }
 
-            const celdaAcciones = document.createElement('td');
-            celdaAcciones.className = 'centro';
+            fila.append(celdaGrupo, celdaSubperiodo, celdaHorario, celdaAula, celdaDocente, celdaInscritos(g));
 
-            const grupoBotones = document.createElement('div');
-            grupoBotones.style.display = 'flex';
-            grupoBotones.style.justifyContent = 'center';
-            grupoBotones.style.gap = '8px';
+            if (!esConsulta) {
+                const celdaAcciones = document.createElement('td');
+                celdaAcciones.className = 'centro';
 
-            let tituloEstado = 'Desactivar grupo';
-            if (!g.activo) {
-                tituloEstado = 'Activar grupo';
+                const grupoBotones = document.createElement('div');
+                grupoBotones.style.display = 'flex';
+                grupoBotones.style.justifyContent = 'center';
+                grupoBotones.style.gap = '8px';
+
+                let tituloEstado = 'Desactivar grupo';
+                if (!g.activo) {
+                    tituloEstado = 'Activar grupo';
+                }
+
+                grupoBotones.append(
+                    boton('editar', g.id, 'bi-pencil', 'Editar grupo'),
+                    boton('docente', g.id, 'bi-person-plus', 'Asignar docente'),
+                    boton('estado', g.id, 'bi-power', tituloEstado)
+                );
+                celdaAcciones.appendChild(grupoBotones);
+                fila.appendChild(celdaAcciones);
             }
 
-            grupoBotones.append(
-                boton('editar', g.id, 'bi-pencil', 'Editar grupo'),
-                boton('docente', g.id, 'bi-person-plus', 'Asignar docente'),
-                boton('estado', g.id, 'bi-power', tituloEstado)
-            );
-            celdaAcciones.appendChild(grupoBotones);
-
-            fila.append(celdaGrupo, celdaSubperiodo, celdaHorario, celdaAula, celdaDocente, celdaInscritos(g), celdaAcciones);
             cuerpo.appendChild(fila);
         });
 
@@ -405,8 +416,9 @@
         document.getElementById('contadorGrupos').textContent = `${visibles.length} grupos · ${sinDocente} sin docente`;
     }
 
-    // Un solo escuchador para todos los botones de la tabla
     document.getElementById('tablaGrupos').addEventListener('click', e => {
+        if (esConsulta) return;
+
         const clic = e.target.closest('button[data-accion]');
         if (!clic) return;
 
@@ -428,15 +440,16 @@
         }
     }
 
-    // Carga inicial: periodos (filtro) y grupos (tabla)
     async function iniciar() {
         try {
+            await obtenerRolSesion();
+
             const respuesta = await fetch('/periodos', { headers: cabeceras });
             periodos = await respuesta.json();
 
             llenarSelect(filtroPeriodo, 'Periodo', periodos, p => p.nombre);
             if (periodos.length) {
-                filtroPeriodo.value = periodos[0].id; // el más reciente
+                filtroPeriodo.value = periodos[0].id;
             }
 
             await cargarGrupos();
@@ -452,7 +465,6 @@
     filtroSubperiodo.addEventListener('change', pintarTabla);
     buscar.addEventListener('input', pintarTabla);
 
-    // ---------- Agregar y editar grupo ----------
     const ventana = document.getElementById('ventanaGrupo');
     const gPeriodo = document.getElementById('gPeriodo');
     const gTipo = document.getElementById('gTipo');
@@ -475,13 +487,11 @@
         }
     }
 
-    // Solo los niveles del tipo elegido
     function actualizarNiveles() {
         const delTipo = niveles.filter(n => n.tipo === gTipo.value);
         llenarSelect(gNivel, 'Selecciona el nivel', delTipo, n => `${n.clave} · ${n.nombre}`);
     }
 
-    // Solo los grupos externos llevan subperiodo: se muestran los del periodo elegido
     function actualizarSubperiodos() {
         const externo = gTipo.value === 'externo';
         document.getElementById('campoSubperiodo').hidden = !externo;
@@ -500,7 +510,6 @@
             return `Externos ${s.numero} · ${fechaCorta(s.fecha_inicio)} - ${fechaCorta(s.fecha_fin)}${concluido}`;
         });
 
-        // Un subperiodo concluido no recibe grupos nuevos
         Array.from(gSubperiodo.options).forEach(opcion => {
             const sub = subperiodos.find(s => String(s.id) === opcion.value);
             if (sub && sub.concluido_at) opcion.disabled = true;
@@ -512,7 +521,6 @@
         }
     }
 
-    // Sugerencias de salón: los de siempre y los que ya existen
     function llenarSalones() {
         const lista = document.getElementById('listaSalones');
         lista.innerHTML = '';
@@ -524,7 +532,6 @@
         });
     }
 
-    // Docentes libres a la hora elegida (si todavía no hay horas, salen todos)
     async function actualizarDocentes() {
         const anterior = gDocente.value;
         let url = '/docentes';
@@ -542,21 +549,20 @@
 
         llenarSelect(gDocente, 'Sin asignar', docentes, d => d.name);
 
-        // Si el docente que estaba elegido ya no está libre, vuelve a "Sin asignar"
         gDocente.value = anterior;
         if (gDocente.value !== anterior) {
             gDocente.value = '';
         }
     }
 
-    // Abre el modal vacío (Agregar) o con los datos del grupo (Editar)
     function abrirVentana(g) {
+        if (esConsulta) return;
+
         grupoEditando = g;
         document.getElementById('formGrupo').reset();
         ocultarBanner(document.getElementById('alertaModalGrupo'));
         document.getElementById('tituloVentana').textContent = g ? 'Editar grupo' : 'Agregar grupo';
 
-        // Para agregar solo salen los periodos que siguen abiertos
         llenarSelect(gPeriodo, 'Selecciona el periodo', g ? periodos : periodos.filter(p => !p.concluido_at), p => p.nombre);
         llenarSalones();
 
@@ -580,7 +586,6 @@
             actualizarDocentes();
         }
 
-        // Al editar no se cambian el periodo, el tipo, el subperiodo ni el nivel, para no mover alumnos ya inscritos
         gPeriodo.disabled = !!g;
         gTipo.disabled = !!g;
         gSubperiodo.disabled = !!g;
@@ -592,7 +597,7 @@
 
     acciones.editar = g => abrirVentana(g);
 
-    document.getElementById('abrirAgregar').addEventListener('click', () => abrirVentana(null));
+    document.getElementById('abrirAgregar')?.addEventListener('click', () => abrirVentana(null));
     document.getElementById('cerrarGrupo').addEventListener('click', () => ventana.close());
     document.getElementById('cancelarGrupo').addEventListener('click', () => ventana.close());
 
@@ -609,8 +614,9 @@
     gHoraInicio.addEventListener('change', actualizarDocentes);
     gHoraFin.addEventListener('change', actualizarDocentes);
 
-    // Guardar: crea o edita según el caso (directo con banners)
     document.getElementById('guardarGrupo').addEventListener('click', async () => {
+        if (esConsulta) return;
+
         if (!grupoEditando) {
             if (!gPeriodo.value) {
                 mostrarAlertaModalGrupo('Por favor, seleccione el periodo.', 'error');
@@ -667,7 +673,6 @@
             const resultado = await respuesta.json();
 
             if (respuesta.ok) {
-                // Que el grupo nuevo se vea en la tabla
                 if (!grupoEditando) {
                     filtroPeriodo.value = gPeriodo.value;
                     filtroSubperiodo.value = '';
@@ -690,13 +695,13 @@
 
     cargarNiveles();
 
-    // ---------- Asignar docente ----------
     const ventanaDocente = document.getElementById('ventanaDocente');
     const selDocente = document.getElementById('selDocente');
     let grupoDocente = null;
 
-    // Abre el modal con los datos del grupo y los docentes libres a esa hora
     async function abrirDocente(g) {
+        if (esConsulta) return;
+
         grupoDocente = g;
         ocultarBanner(document.getElementById('alertaModalDocente'));
 
@@ -706,7 +711,6 @@
         datos[2].textContent = g.salon;
         datos[3].textContent = g.subperiodo_numero ? `${g.periodo} · Externos ${g.subperiodo_numero}` : g.periodo;
 
-        // Se manda el id del grupo para que su propio docente siga apareciendo en la lista
         let url = `/docentes?periodo_id=${g.periodo_id}&hora_inicio=${g.hora_inicio.slice(0, 5)}&hora_fin=${g.hora_fin.slice(0, 5)}&grupo_id=${g.id}`;
         if (g.subperiodo_id) {
             url += `&subperiodo_id=${g.subperiodo_id}`;
@@ -718,14 +722,14 @@
         llenarSelect(selDocente, 'Selecciona un docente', docentes, d => d.name);
         selDocente.value = g.docente_id || '';
 
-        // "Quitar docente" solo tiene sentido si el grupo ya tiene uno
         document.getElementById('quitarDocente').hidden = !g.docente_id;
 
         ventanaDocente.showModal();
     }
 
-    // Asigna el docente (o lo quita, si va null) directo con banners
     async function enviarDocente(docenteId) {
+        if (esConsulta) return;
+
         ocultarBanner(document.getElementById('alertaModalDocente'));
 
         try {
@@ -757,6 +761,8 @@
     document.getElementById('quitarDocente').addEventListener('click', () => enviarDocente(null));
 
     document.getElementById('guardarDocente').addEventListener('click', () => {
+        if (esConsulta) return;
+
         if (!selDocente.value) {
             mostrarAlertaModalDocente('Selecciona un docente, o usa "Quitar docente".', 'error');
             return;
@@ -765,8 +771,9 @@
         enviarDocente(selDocente.value);
     });
 
-    // ---------- Activar (directo) o desactivar (con SweetAlert2) ----------
     acciones.estado = async g => {
+        if (esConsulta) return;
+
         if (g.activo) {
             const detalle = Number(g.registrados) > 0
                 ? `Vas a desactivar el grupo ${g.clave} de ${a12(g.hora_inicio)} (salón ${g.salon}). Tiene ${g.registrados} inscritos: se quedan en el grupo, pero ya no recibirá inscripciones nuevas.`
