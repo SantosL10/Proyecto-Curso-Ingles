@@ -61,13 +61,13 @@
                 </div>
 
                 <div class="login-pie">
-                    <a href="login/registro.php" class="enlace">¿Olvidé mi contraseña?</a>
+                    <a href="/front/login/recuperar.php" class="enlace">¿Olvidé mi contraseña?</a>
                     <button type="submit" class="btn btn-verde">Login <i class="bi bi-arrow-right"></i></button>
                 </div>
             </form>
 
             <div class="login-registro">
-                <a href="login/registro.php" class="enlace-fuerte">Registrarse</a>
+                <a href="/front/login/registro.php" class="enlace">Registrarse</a>
             </div>
         </div>
     </section>

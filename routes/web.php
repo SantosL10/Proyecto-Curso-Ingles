@@ -15,9 +15,17 @@ Route::get('/', function () {
     return view('welcome');
 });
 
-// Autenticacion
+// Autenticacion y registro
 Route::post('/login', [AuthController::class, 'login'])->name('login');
 Route::get('/sesion', [AuthController::class, 'sesion'])->name('sesion');
+Route::post('/registro/enviar-codigo', [AuthController::class, 'enviarCodigoRegistro'])->name('registro.enviar');
+Route::post('/registro/verificar-codigo', [AuthController::class, 'verificarCodigoRegistro'])->name('registro.verificar');
+Route::post('/registro/guardar-password', [AuthController::class, 'guardarPasswordRegistro'])->name('registro.password');
+Route::post('/recuperar/enviar-codigo', [AuthController::class, 'enviarCodigoRecuperacion'])->name('recuperar.enviar');
+Route::post('/recuperar/verificar-codigo', [AuthController::class, 'verificarCodigoRecuperacion'])->name('recuperar.verificar');
+Route::post('/recuperar/guardar-password', [AuthController::class, 'guardarPasswordRecuperacion'])->name('recuperar.password');
+
+
 
 Route::middleware(['auth', 'activo'])->group(function () {
     // Salir (todos los roles)
