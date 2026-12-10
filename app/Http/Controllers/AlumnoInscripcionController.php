@@ -64,6 +64,7 @@ class AlumnoInscripcionController extends Controller
             'control_sugerido'     => $controlSugerido,
             'alumno'               => $alumno,
             'inscripcion'          => null,
+            'inscrito'             => false,
             'nivel'                => null,
             'horarios'             => [],
             'carreras'             => DB::table('carreras')->where('activo', true)->orderBy('nombre')->get(['id', 'nombre']),
@@ -86,12 +87,15 @@ class AlumnoInscripcionController extends Controller
                 $consulta->where('inscripciones.subperiodo_id', $subperiodo->id);
             }
 
-            $respuesta['inscripcion'] = $consulta
+            $inscripcionActual = $consulta
                 ->select(
-                    'inscripciones.estado', 'niveles.clave', 'niveles.nombre as nivel',
+                    'inscripciones.estado', 'niveles.id as nivel_id', 'niveles.clave', 'niveles.nombre as nivel',
                     'grupos.salon', 'grupos.hora_inicio', 'grupos.hora_fin'
                 )
                 ->first();
+
+            $respuesta['inscripcion'] = $inscripcionActual;
+            $respuesta['inscrito'] = (bool) $inscripcionActual;
 
             // Si tiene un curso sin resultado, todavía no puede inscribirse a otro:
             // su nivel se calcula con lo que ya acreditó
@@ -122,7 +126,7 @@ class AlumnoInscripcionController extends Controller
         $respuesta['nivel'] = $nivel;
 
         // Horarios de ese nivel que todavía tienen lugar (se suman los salones de la misma hora)
-        if ($nivel) {
+        if ($nivel && ! $respuesta['inscrito']) {
             $horarios = DB::table('grupos')
                 ->where('periodo_id', $periodo->id)
                 ->where('nivel_id', $nivel->id)
@@ -148,7 +152,7 @@ class AlumnoInscripcionController extends Controller
         return response()->json($respuesta);
     }
 
-    // Guarda la inscripción del alumno
+    // Guarda la inscripción del alumno (o solo el celular si ya está inscrito)
     public function guardar(Request $request)
     {
         $usuario = $request->user();
@@ -161,6 +165,44 @@ class AlumnoInscripcionController extends Controller
         $tipo = 'externo';
         if ($institucional) {
             $tipo = 'interno';
+        }
+
+        $hoy = now()->toDateString();
+
+        // Revisar si ya está inscrito en este periodo (interno) o subperiodo (externo)
+        [$periodoAbierto, $subperiodoAbierto] = $this->inscripcionAbierta($tipo, $hoy);
+        $alumnoExistente = DB::table('alumnos')->where('user_id', $usuario->id)->first();
+
+        $yaInscrito = false;
+        if ($alumnoExistente && $periodoAbierto) {
+            $consultaInscrita = DB::table('inscripciones')
+                ->where('alumno_id', $alumnoExistente->id)
+                ->where('periodo_id', $periodoAbierto->id)
+                ->where('estado', '<>', 'rechazada');
+
+            if ($subperiodoAbierto) {
+                $consultaInscrita->where('subperiodo_id', $subperiodoAbierto->id);
+            }
+
+            $yaInscrito = $consultaInscrita->exists();
+        }
+
+        // Una vez inscrito, solo se permite actualizar el número de celular;
+        // cualquier otro campo enviado se ignora y no se modifica en BD.
+        if ($yaInscrito) {
+            $datosCelular = $request->validate(
+                ['celular' => ['nullable', 'string', 'max:15']],
+                $this->mensajes(),
+                $this->atributos()
+            );
+
+            DB::table('alumnos')
+                ->where('id', $alumnoExistente->id)
+                ->update([
+                    'celular' => $datosCelular['celular'] ?? null,
+                ]);
+
+            return response()->json(['message' => 'Número de celular actualizado correctamente.']);
         }
 
         $reglas = [
@@ -183,7 +225,6 @@ class AlumnoInscripcionController extends Controller
         }
 
         $datos = $request->validate($reglas, $this->mensajes(), $this->atributos());
-        $hoy = now()->toDateString();
         $ruta = null;
 
         try {
@@ -407,14 +448,14 @@ class AlumnoInscripcionController extends Controller
     private function mensajes(): array
     {
         return [
-            'required'    => 'Por favor, especifique :attribute.',
-            'string'      => 'El campo :attribute debe ser texto válido.',
-            'integer'     => 'El campo :attribute debe ser un número entero.',
-            'between'     => 'El campo :attribute debe estar entre :min y :max.',
-            'exists'      => 'El valor seleccionado en :attribute no es válido.',
-            'image'       => 'El campo :attribute debe ser una imagen.',
-            'mimes'       => 'El campo :attribute debe ser de tipo: :values.',
-            'max'         => 'El campo :attribute no debe superar :max.',
+            'required'        => 'Por favor, especifique :attribute.',
+            'string'          => 'El campo :attribute debe ser texto válido.',
+            'integer'         => 'El campo :attribute debe ser un número entero.',
+            'between'         => 'El campo :attribute debe estar entre :min y :max.',
+            'exists'          => 'El valor seleccionado en :attribute no es válido.',
+            'image'           => 'El campo :attribute debe ser una imagen.',
+            'mimes'           => 'El campo :attribute debe ser de tipo: :values.',
+            'max'             => 'El campo :attribute no debe superar :max.',
             'comprobante.max' => 'El comprobante no debe superar los 4 MB (4096 KB).',
         ];
     }

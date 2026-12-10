@@ -119,6 +119,7 @@
     const estadoForm = document.getElementById('estadoForm');
     const nivelInput = document.getElementById('nivel');
     const nivelIdInput = document.getElementById('nivelId');
+    const celularInput = document.getElementById('celular');
     const timersBanner = new WeakMap();
     let datos = {};
     let tipoInicial = 'interno';
@@ -213,11 +214,41 @@
         guardar.disabled = true;
     }
 
+    // Deja solo el celular editable cuando el alumno ya está inscrito
+    function aplicarModoSoloCelular(soloCelular) {
+        const numeroControl = document.getElementById('numeroControl');
+        const semestre = document.getElementById('semestre');
+        const nombre = document.getElementById('nombre');
+        const horario = document.getElementById('horario');
+        const carrera = document.getElementById('carrera');
+        const referenciaPago = document.getElementById('referenciaPago');
+        const comprobante = document.getElementById('comprobante');
+        const subirArchivoLabel = document.querySelector('label.subir-archivo');
+
+        numeroControl.readOnly = soloCelular;
+        nombre.readOnly = soloCelular;
+        referenciaPago.readOnly = soloCelular;
+
+        semestre.disabled = soloCelular;
+        horario.disabled = soloCelular;
+        carrera.disabled = soloCelular;
+        comprobante.disabled = soloCelular;
+
+        if (subirArchivoLabel) {
+            subirArchivoLabel.style.pointerEvents = soloCelular ? 'none' : '';
+            subirArchivoLabel.style.opacity = soloCelular ? '0.6' : '';
+        }
+
+        celularInput.readOnly = false;
+        celularInput.disabled = false;
+    }
+
     // Pinta el formulario con los datos del tipo elegido
     function pintar() {
         const d = datos[tipoInicial];
         aviso.hidden = true;
         guardar.disabled = false;
+        aplicarModoSoloCelular(false);
 
         nivelInput.value = '';
         nivelIdInput.value = '';
@@ -230,7 +261,7 @@
         // Datos que ya se conocen de la cuenta o del alumno
         document.getElementById('correo').value = d.correo;
         document.getElementById('nombre').value = d.nombre || '';
-        document.getElementById('celular').value = d.alumno ? (d.alumno.celular || '') : '';
+        celularInput.value = d.alumno ? (d.alumno.celular || '') : '';
 
         // El número de control se sugiere desde el correo institucional, pero se puede corregir
         document.getElementById('numeroControl').value =
@@ -259,7 +290,14 @@
         if (d.inscripcion) {
             const i = d.inscripcion;
             const estado = i.estado === 'pendiente' ? 'pendiente de validar' : 'aceptada';
-            bloquear(`Ya estás inscrito en ${i.clave} · ${i.nivel}, salón ${i.salon}, de ${a12(i.hora_inicio)} a ${a12(i.hora_fin)} (${estado}).`);
+            nivelInput.value = `${i.clave} · ${i.nivel}`;
+            nivelIdInput.value = i.nivel_id || '';
+            llenarSelect(document.getElementById('horario'), `${a12(i.hora_inicio)} - ${a12(i.hora_fin)} (Salón ${i.salon})`, []);
+
+            aplicarModoSoloCelular(true);
+            aviso.textContent = `Ya estás inscrito en ${i.clave} · ${i.nivel}, salón ${i.salon}, de ${a12(i.hora_inicio)} a ${a12(i.hora_fin)} (${estado}). Solo puedes actualizar tu número de celular.`;
+            aviso.hidden = false;
+            guardar.disabled = false;
             return;
         }
 
@@ -327,16 +365,25 @@
         document.getElementById('nombreArchivo').textContent = archivo ? archivo.name : 'Subir imagen';
     });
 
-    // Guarda la inscripción
+    // Guarda la inscripción (o solo el celular si ya está inscrito)
     form.addEventListener('submit', async e => {
         e.preventDefault();
         guardar.disabled = true;
 
         try {
+            const d = datos[tipoInicial];
+            const cuerpo = d && d.inscripcion
+                ? (() => {
+                    const fd = new FormData();
+                    fd.append('celular', celularInput.value);
+                    return fd;
+                })()
+                : new FormData(form);
+
             const respuesta = await fetch('/alumno/inscripcion', {
                 method: 'POST',
                 headers: cabeceras,
-                body: new FormData(form)
+                body: cuerpo
             });
             const resultado = await respuesta.json();
 
