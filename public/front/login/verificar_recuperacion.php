@@ -39,10 +39,12 @@
             <form id="formVerificar" novalidate>
                 <div class="campo">
                     <label for="codigo">Código de verificación</label>
+                    <!--
                     <div class="input-icono">
                         <input class="input" type="text" id="codigo" maxlength="6" inputmode="numeric" placeholder="000000">
                         <span class="icono"><i class="bi bi-shield-lock-fill"></i></span>
-                    </div>
+                    </div>-->
+                    <input class="input input-codigo" type="text" id="codigo" maxlength="6" inputmode="numeric" placeholder="••••••">
                 </div>
 
                 <div class="login-pie">
