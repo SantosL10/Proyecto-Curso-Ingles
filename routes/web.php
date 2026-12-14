@@ -12,7 +12,7 @@ use App\Http\Controllers\AlumnoInscripcionController;
 use App\Http\Controllers\InscripcionController;
 
 Route::get('/', function () {
-    return view('welcome');
+    return redirect('/front/login/login.php');
 });
 
 // Autenticacion y registro
