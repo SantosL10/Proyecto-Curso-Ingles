@@ -36,7 +36,7 @@
         </header>
 
         <div class="herramientas">
-            <div class="buscador"><i class="bi bi-search"></i><input class="input" type="search" id="buscarGrupo" placeholder="Buscar por nivel, salón o docente"></div>
+            <div class="buscador"><i class="bi bi-search"></i><input class="input" type="search" id="buscarGrupo" placeholder="Buscar por nivel, aula o docente"></div>
             <select class="select" id="filtroPeriodo" aria-label="Periodo"></select>
             <select class="select" id="filtroTipo" aria-label="Tipo">
                 <option value="">Todos los tipos</option>
@@ -125,7 +125,7 @@
                 <select class="select" id="gHoraFin"></select>
             </div>
             <div class="campo">
-                <label for="gSalon">Salón</label>
+                <label for="gSalon">Aula</label>
                 <input class="input" type="text" id="gSalon" list="listaSalones" maxlength="10" placeholder="Ej. CLE1" autocomplete="off">
                 <datalist id="listaSalones"></datalist>
             </div>
