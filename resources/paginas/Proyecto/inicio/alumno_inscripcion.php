@@ -49,12 +49,12 @@
 
                     <div class="campo solo-interno">
                         <label for="numeroControl">No. Control</label>
-                        <input class="input" type="text" id="numeroControl" name="numero_control" placeholder="Ej. 233110169">
+                        <input class="input" type="text" id="numeroControl" name="numero_control" readonly placeholder="">
                     </div>
 
                     <div class="campo">
                         <label for="nivel">Nivel</label>
-                        <input class="input" type="text" id="nivel" readonly placeholder="Calculado automáticamente">
+                        <input class="input" type="text" id="nivel" readonly placeholder="nivel">
                         <input type="hidden" id="nivelId" name="nivel_id">
                     </div>
 
@@ -64,8 +64,8 @@
                     </div>
 
                     <div class="campo">
-                        <label for="nombre">Nombre completo</label>
-                        <input class="input" type="text" id="nombre" name="nombre" placeholder="Nombre y apellidos">
+                        <label for="nombre">Nombre</label>
+                        <input class="input" type="text" id="nombre" name="nombre" readonly placeholder="Nombre">
                     </div>
                     <div class="campo">
                         <label for="celular">Celular</label>
@@ -216,17 +216,13 @@
 
     // Deja solo el celular editable cuando el alumno ya está inscrito
     function aplicarModoSoloCelular(soloCelular) {
-        const numeroControl = document.getElementById('numeroControl');
         const semestre = document.getElementById('semestre');
-        const nombre = document.getElementById('nombre');
         const horario = document.getElementById('horario');
         const carrera = document.getElementById('carrera');
         const referenciaPago = document.getElementById('referenciaPago');
         const comprobante = document.getElementById('comprobante');
         const subirArchivoLabel = document.querySelector('label.subir-archivo');
 
-        numeroControl.readOnly = soloCelular;
-        nombre.readOnly = soloCelular;
         referenciaPago.readOnly = soloCelular;
 
         semestre.disabled = soloCelular;
@@ -263,7 +259,7 @@
         document.getElementById('nombre').value = d.nombre || '';
         celularInput.value = d.alumno ? (d.alumno.celular || '') : '';
 
-        // El número de control se sugiere desde el correo institucional, pero se puede corregir
+        // El número de control sale del correo institucional y no se puede modificar
         document.getElementById('numeroControl').value =
             (d.alumno && d.alumno.numero_control) || d.control_sugerido || '';
 
