@@ -40,7 +40,7 @@
                 <div class="campo">
                     <label for="password">Nueva contraseña</label>
                     <div class="input-icono">
-                        <input class="input" type="password" id="password" placeholder="Mínimo 6 caracteres">
+                        <input class="input" type="password" id="password" placeholder="Mínimo 8 caracteres">
                         <button type="button" class="icono toggle-pass" data-target="password" aria-label="Mostrar u ocultar contraseña" style="background:none;border:0;cursor:pointer;padding:0;">
                             <i class="bi bi-lock-fill"></i>
                         </button>
@@ -108,8 +108,8 @@
         const password_confirmation = document.getElementById('password_confirmation').value;
         const btn = document.getElementById('btnGuardar');
 
-        if (password.length < 6) {
-            mostrarBanner('La contraseña debe tener al menos 6 caracteres.');
+        if (password.length < 8) {
+            mostrarBanner('La contraseña debe tener al menos 8 caracteres.');
             return;
         }
         if (password !== password_confirmation) {

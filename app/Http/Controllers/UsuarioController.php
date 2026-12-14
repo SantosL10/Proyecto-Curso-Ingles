@@ -26,7 +26,6 @@ class UsuarioController extends Controller
         $datos = $request->validate([
             'name'     => 'required|string|max:150',
             'email'    => 'required|email|max:150|unique:users,email',
-            'password' => 'required|string|min:8',
             'rol'      => 'required|in:consulta,docente,alumno',
         ], $this->mensajes(), $this->atributos());
 
@@ -70,26 +69,7 @@ class UsuarioController extends Controller
         $datos = $request->validate([
             'name'     => 'required|string|max:150',
             'email'    => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($usuario->id)],
-            'password' => 'nullable|string|min:8',
-            'rol'      => 'required|in:admin,consulta,docente,alumno',
         ], $this->mensajes(), $this->atributos());
-
-        // Si se intenta asignar rol 'admin', solo se permite si ya es admin y no hay otro
-        if ($datos['rol'] === 'admin') {
-            $otroAdminExiste = User::where('rol', 'admin')
-                ->where('id', '!=', $usuario->id)
-                ->exists();
-
-            if ($otroAdminExiste) {
-                return response()->json([
-                    'message' => 'Ya existe un administrador en el sistema. Solo se permite uno.'
-                ], 422);
-            }
-        }
-
-        if (empty($datos['password'])) {
-            unset($datos['password']);
-        }
 
         $usuario->update($datos);
 

@@ -244,10 +244,10 @@ class AuthController extends Controller
     public function guardarPasswordRegistro(Request $request)
     {
         $datos = $request->validate([
-            'password'              => ['required', 'string', 'min:6', 'confirmed'],
+            'password'              => ['required', 'string', 'min:8', 'confirmed'],
         ], [
             'password.required'  => 'Por favor, especifique una contraseña.',
-            'password.min'       => 'La contraseña debe tener al menos 6 caracteres.',
+            'password.min'       => 'La contraseña debe tener al menos 8 caracteres.',
             'password.confirmed' => 'Las contraseñas no coinciden.',
         ]);
 
@@ -278,8 +278,6 @@ class AuthController extends Controller
                 $existente->update([
                     'name'              => $pendiente['name'] ?? $existente->name,
                     'password'          => Hash::make($datos['password']),
-                    'rol'               => $rol,
-                    'activo'            => true,
                     'email_verified_at' => now(),
                 ]);
 
@@ -441,10 +439,10 @@ class AuthController extends Controller
         $datos = $request->validate([
             'email'    => ['required', 'email'],
             'codigo'   => ['required', 'digits:6'],
-            'password' => ['required', 'string', 'min:6', 'confirmed'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
             'password.required'  => 'Escribe tu nueva contraseña.',
-            'password.min'       => 'La contraseña debe tener al menos 6 caracteres.',
+            'password.min'       => 'La contraseña debe tener al menos 8 caracteres.',
             'password.confirmed' => 'Las contraseñas no coinciden.',
         ]);
 

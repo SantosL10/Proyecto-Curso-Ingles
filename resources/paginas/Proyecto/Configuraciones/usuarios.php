@@ -88,15 +88,11 @@
                 <label for="nombre">Nombre completo</label>
                 <input class="input" type="text" id="nombre" placeholder="Nombre y apellidos">
             </div>
-            <div class="campo">
+            <div class="campo completo">
                 <label for="user">Correo</label>
                 <input class="input" type="email" id="user" placeholder="correo@ejemplo.com">
             </div>
-            <div class="campo">
-                <label for="password">Contraseña</label>
-                <input class="input" type="password" id="password" placeholder="Contraseña">
-            </div>
-            <div class="campo completo">
+            <div class="campo completo" id="campoAcceso">
                 <label for="acceso">Acceso</label>
                 <select class="select" id="acceso">
                     <option value="">Selecciona el acceso</option>
@@ -192,15 +188,12 @@
 
         usuarioEditando = u;
         document.getElementById('formUsuario').reset();
-        ocultarBanner(document.getElementById('alertaModal'));
+        ocultarBanner(document.getElementById('alertaModal')); document.getElementById('campoAcceso').style.display = u ? 'none' : '';
 
         document.getElementById('tituloVentana').innerHTML = u
             ? '<i class="bi bi-pencil"></i> Editar usuario'
             : '<i class="bi bi-person-plus"></i> Agregar usuario';
 
-        document.getElementById('password').placeholder = u
-            ? 'Dejar en blanco para no cambiar'
-            : 'Contraseña';
 
         const selectAcceso = document.getElementById('acceso');
         const opcionAdmin = selectAcceso.querySelector('option[value="admin"]');
@@ -338,7 +331,6 @@
 
         const nombre = document.getElementById('nombre').value.trim();
         const email = document.getElementById('user').value.trim();
-        const password = document.getElementById('password').value;
         const rol = document.getElementById('acceso').value;
 
         if (!nombre) {
@@ -349,11 +341,7 @@
             mostrarAlertaModal('Por favor, especifique el correo electrónico.', 'error');
             return;
         }
-        if (!usuarioEditando && !password) {
-            mostrarAlertaModal('Por favor, especifique la contraseña.', 'error');
-            return;
-        }
-        if (!rol) {
+        if (!usuarioEditando && !rol) {
             mostrarAlertaModal('Por favor, seleccione un acceso.', 'error');
             return;
         }
@@ -362,10 +350,7 @@
             return;
         }
 
-        const datos = { name: nombre, email, rol };
-        if (password) {
-            datos.password = password;
-        }
+        const datos = usuarioEditando ? { name: nombre, email } : { name: nombre, email, rol };
 
         const url = usuarioEditando ? `/usuarios/${usuarioEditando.id}` : '/usuarios';
         const metodo = usuarioEditando ? 'PUT' : 'POST';

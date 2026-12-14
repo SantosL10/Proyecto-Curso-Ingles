@@ -38,7 +38,7 @@
                 <div class="campo">
                     <label for="pass1">Nueva contraseña</label>
                     <div class="input-icono">
-                        <input class="input" type="password" id="pass1" name="password" placeholder="Contraseña" required>
+                        <input class="input" type="password" id="pass1" name="password" placeholder="Mínimo 8 caracteres" required>
                         <button type="button" class="icono ver" data-campo="pass1"><i class="bi bi-lock-fill"></i></button>
                     </div>
                 </div>

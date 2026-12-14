@@ -118,11 +118,11 @@
             </div>
             <div class="campo">
                 <label for="gHoraInicio">Hora inicio</label>
-                <input class="input" type="time" id="gHoraInicio">
+                <select class="select" id="gHoraInicio"></select>
             </div>
             <div class="campo">
                 <label for="gHoraFin">Hora fin</label>
-                <input class="input" type="time" id="gHoraFin">
+                <select class="select" id="gHoraFin"></select>
             </div>
             <div class="campo">
                 <label for="gSalon">Salón</label>
@@ -478,6 +478,48 @@
     let niveles = [];
     let grupoEditando = null;
 
+    // Ahora interno y externo usan horas completas (paso de 60 minutos)
+    function llenarHoras(inicio = gHoraInicio.value, fin = gHoraFin.value) {
+        const paso = 60;
+
+        [[gHoraInicio, inicio], [gHoraFin, fin]].forEach(([select, valor]) => {
+            const horas = [];
+            for (let t = 7 * 60; t <= 21 * 60; t += paso) {
+                const h = String(Math.floor(t / 60)).padStart(2, '0');
+                const m = String(t % 60).padStart(2, '0');
+                horas.push({ id: `${h}:${m}` });
+            }
+            if (valor && !horas.some(x => x.id === valor)) horas.push({ id: valor });
+            horas.sort((a, b) => a.id.localeCompare(b.id));
+
+            llenarSelect(select, 'Selecciona la hora', horas, x => a12(x.id));
+            select.value = valor;
+        });
+    }
+
+    // Interno: hora fin = inicio + 1 hora. Externo: inicio + 2 horas.
+    function calcularHoraFin() {
+        if (!gHoraInicio.value) return;
+
+        let duracion = 1;
+        if (gTipo.value === 'externo') {
+            duracion = 2;
+        }
+
+        const [h, m] = gHoraInicio.value.split(':').map(Number);
+        const minutosFin = h * 60 + m + duracion * 60;
+
+        if (minutosFin > 21 * 60) {
+            gHoraFin.value = '';
+            mostrarAlertaModalGrupo('Con esa hora de inicio el grupo terminaría después de las 9:00 PM. Elige una hora más temprana.', 'error');
+            return;
+        }
+
+        const hh = String(Math.floor(minutosFin / 60)).padStart(2, '0');
+        const mm = String(minutosFin % 60).padStart(2, '0');
+        gHoraFin.value = `${hh}:${mm}`;
+    }
+
     async function cargarNiveles() {
         try {
             const respuesta = await fetch('/niveles', { headers: cabeceras });
@@ -573,8 +615,7 @@
             actualizarSubperiodos();
             gSubperiodo.value = g.subperiodo_id || '';
             gNivel.value = g.nivel_id;
-            gHoraInicio.value = g.hora_inicio.slice(0, 5);
-            gHoraFin.value = g.hora_fin.slice(0, 5);
+            llenarHoras(g.hora_inicio.slice(0, 5), g.hora_fin.slice(0, 5));
             gSalon.value = g.salon;
             gCupo.value = g.cupo;
         } else {
@@ -582,6 +623,7 @@
             gTipo.value = filtroTipo.value || 'interno';
             actualizarNiveles();
             actualizarSubperiodos();
+            llenarHoras();
             gCupo.value = 30;
             actualizarDocentes();
         }
@@ -602,16 +644,25 @@
     document.getElementById('cancelarGrupo').addEventListener('click', () => ventana.close());
 
     gTipo.addEventListener('change', () => {
+        llenarHoras();
+        calcularHoraFin();
         actualizarNiveles();
         actualizarSubperiodos();
         actualizarDocentes();
     });
+
     gPeriodo.addEventListener('change', () => {
         actualizarSubperiodos();
         actualizarDocentes();
     });
+
     gSubperiodo.addEventListener('change', actualizarDocentes);
-    gHoraInicio.addEventListener('change', actualizarDocentes);
+
+    gHoraInicio.addEventListener('change', () => {
+        calcularHoraFin();
+        actualizarDocentes();
+    });
+
     gHoraFin.addEventListener('change', actualizarDocentes);
 
     document.getElementById('guardarGrupo').addEventListener('click', async () => {
