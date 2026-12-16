@@ -207,23 +207,16 @@
         }
     }
 
-    // Muestra un aviso y bloquea el botón Guardar
-    /*
-    function bloquear(mensaje) {
-        aviso.textContent = mensaje;
-        aviso.hidden = false;
-        guardar.disabled = true;
-    }
-*/
+    // Muestra un aviso y bloquea el formulario
     function bloquear(mensaje) {
         aviso.textContent = mensaje;
         aviso.hidden = false;
         guardar.disabled = true;
 
-    form.querySelectorAll('input, select').forEach(campo => {
-        campo.disabled = true;
-    });
-}
+        form.querySelectorAll('input, select').forEach(campo => {
+            campo.disabled = true;
+        });
+    }
 
     // Deja solo el celular editable cuando el alumno ya está inscrito
     function aplicarModoSoloCelular(soloCelular) {
@@ -311,8 +304,11 @@
             return;
         }
 
+        // Sin calificación todavía: solo puede cambiar el celular
         if (d.bloqueo) {
             bloquear(d.bloqueo);
+            celularInput.disabled = false;
+            guardar.disabled = false;
             return;
         }
 
@@ -334,6 +330,10 @@
                 valor: h.hora_inicio,
                 texto: `${a12(h.hora_inicio)} - ${a12(h.hora_fin)} (${h.disponibles} lugares)`
             })));
+
+        // Después de la primera inscripción, semestre y carrera quedan fijos
+        document.getElementById('semestre').disabled = d.datos_fijos;
+        document.getElementById('carrera').disabled = d.datos_fijos;
     }
 
     // Carga los datos de los dos tipos
@@ -375,14 +375,14 @@
         document.getElementById('nombreArchivo').textContent = archivo ? archivo.name : 'Subir imagen';
     });
 
-    // Guarda la inscripción (o solo el celular si ya está inscrito)
+    // Guarda la inscripción (o solo el celular si no puede cambiar nada más)
     form.addEventListener('submit', async e => {
         e.preventDefault();
         guardar.disabled = true;
 
         try {
             const d = datos[tipoInicial];
-            const cuerpo = d && d.inscripcion
+            const cuerpo = d && (d.inscripcion || d.bloqueo)
                 ? (() => {
                     const fd = new FormData();
                     fd.append('celular', celularInput.value);

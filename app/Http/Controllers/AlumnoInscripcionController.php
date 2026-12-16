@@ -70,6 +70,9 @@ class AlumnoInscripcionController extends Controller
             'carreras'             => DB::table('carreras')->where('activo', true)->orderBy('nombre')->get(['id', 'nombre']),
         ];
 
+        // Después de la primera inscripción, semestre y carrera ya no se cambian
+        $respuesta['datos_fijos'] = $this->datosFijos($alumno->id ?? null, $tipo);
+
         if (! $permitido || ! $periodo) {
             return response()->json($respuesta);
         }
@@ -187,9 +190,11 @@ class AlumnoInscripcionController extends Controller
             $yaInscrito = $consultaInscrita->exists();
         }
 
-        // Una vez inscrito, solo se permite actualizar el número de celular;
+        $sinResultado = $alumnoExistente && $this->inscripcionSinResultado($alumnoExistente->id);
+
+        // Inscrito o esperando calificación: solo se permite actualizar el celular;
         // cualquier otro campo enviado se ignora y no se modifica en BD.
-        if ($yaInscrito) {
+        if ($yaInscrito || $sinResultado) {
             $datosCelular = $request->validate(
                 ['celular' => ['nullable', 'string', 'max:15']],
                 $this->mensajes(),
@@ -205,17 +210,23 @@ class AlumnoInscripcionController extends Controller
             return response()->json(['message' => 'Número de celular actualizado correctamente.']);
         }
 
+        $fijos = $this->datosFijos($alumnoExistente->id ?? null, $tipo);
+
         $reglas = [
-            'nombre'      => ['required', 'string', 'max:150'],
             'celular'     => ['nullable', 'string', 'max:15'],
             'nivel_id'    => ['required', 'integer'],
             'hora_inicio' => ['required', 'string'],
         ];
 
-        if ($tipo === 'interno') {
-            $reglas['numero_control'] = ['required', 'string', 'max:10'];
-            $reglas['semestre']       = ['required', 'integer', 'between:1,12'];
-            $reglas['carrera_id']     = ['required', 'integer', 'exists:carreras,id'];
+        // Estos datos solo se capturan en la primera inscripción
+        if (! $fijos) {
+            $reglas['nombre'] = ['required', 'string', 'max:150'];
+
+            if ($tipo === 'interno') {
+                $reglas['numero_control'] = ['required', 'string', 'max:10'];
+                $reglas['semestre']       = ['required', 'integer', 'between:1,12'];
+                $reglas['carrera_id']     = ['required', 'integer', 'exists:carreras,id'];
+            }
         }
 
         // El externo siempre paga: la referencia y el comprobante son obligatorios
@@ -228,7 +239,7 @@ class AlumnoInscripcionController extends Controller
         $ruta = null;
 
         try {
-            return DB::transaction(function () use ($request, $usuario, $tipo, $datos, $hoy, &$ruta) {
+            return DB::transaction(function () use ($request, $usuario, $tipo, $datos, $hoy, $fijos, &$ruta) {
                 // 1. Que su inscripción esté abierta (el externo, en un subperiodo)
                 [$periodo, $subperiodo] = $this->inscripcionAbierta($tipo, $hoy);
 
@@ -244,11 +255,13 @@ class AlumnoInscripcionController extends Controller
 
                 if ($alumno) {
                     $alumnoId = $alumno->id;
-                    DB::table('alumnos')->where('id', $alumnoId)->update([
-                        'tipo'    => $tipo,
-                        'nombre'  => $datos['nombre'],
-                        'celular' => $datos['celular'] ?? null,
-                    ]);
+                    $cambios = ['tipo' => $tipo, 'celular' => $datos['celular'] ?? null];
+
+                    if (! $fijos) {
+                        $cambios['nombre'] = $datos['nombre'];
+                    }
+
+                    DB::table('alumnos')->where('id', $alumnoId)->update($cambios);
                 } else {
                     $alumnoId = DB::table('alumnos')->insertGetId([
                         'user_id' => $usuario->id,
@@ -260,7 +273,7 @@ class AlumnoInscripcionController extends Controller
                 }
 
                 // Datos que solo tienen los internos
-                if ($tipo === 'interno') {
+                if ($tipo === 'interno' && ! $fijos) {
                     $repetido = DB::table('alumnos_internos')
                         ->where('numero_control', $datos['numero_control'])
                         ->where('alumno_id', '<>', $alumnoId)
@@ -389,6 +402,26 @@ class AlumnoInscripcionController extends Controller
             }
             throw $e;
         }
+    }
+
+    // ¿Sus datos ya quedaron fijos por una inscripción anterior?
+    private function datosFijos(?int $alumnoId, string $tipo): bool
+    {
+        if (! $alumnoId) {
+            return false;
+        }
+
+        $yaCurso = DB::table('inscripciones')
+            ->where('alumno_id', $alumnoId)
+            ->where('estado', '<>', 'rechazada')
+            ->exists();
+
+        if (! $yaCurso) {
+            return false;
+        }
+
+        return $tipo !== 'interno'
+            || DB::table('alumnos_internos')->where('alumno_id', $alumnoId)->exists();
     }
 
     // Periodo con la inscripción abierta hoy. Para internos es el periodo;
