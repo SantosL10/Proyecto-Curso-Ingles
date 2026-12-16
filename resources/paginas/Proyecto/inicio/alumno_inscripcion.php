@@ -208,11 +208,22 @@
     }
 
     // Muestra un aviso y bloquea el botón Guardar
+    /*
     function bloquear(mensaje) {
         aviso.textContent = mensaje;
         aviso.hidden = false;
         guardar.disabled = true;
     }
+*/
+    function bloquear(mensaje) {
+        aviso.textContent = mensaje;
+        aviso.hidden = false;
+        guardar.disabled = true;
+
+    form.querySelectorAll('input, select').forEach(campo => {
+        campo.disabled = true;
+    });
+}
 
     // Deja solo el celular editable cuando el alumno ya está inscrito
     function aplicarModoSoloCelular(soloCelular) {
@@ -244,6 +255,9 @@
         const d = datos[tipoInicial];
         aviso.hidden = true;
         guardar.disabled = false;
+        form.querySelectorAll('input, select').forEach(campo => {
+            campo.disabled = false;
+        });
         aplicarModoSoloCelular(false);
 
         nivelInput.value = '';
