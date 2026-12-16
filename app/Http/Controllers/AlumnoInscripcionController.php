@@ -196,7 +196,7 @@ class AlumnoInscripcionController extends Controller
         // cualquier otro campo enviado se ignora y no se modifica en BD.
         if ($yaInscrito || $sinResultado) {
             $datosCelular = $request->validate(
-                ['celular' => ['nullable', 'string', 'max:15']],
+                ['celular' => ['nullable', 'regex:/^[0-9 ]{10,15}$/']],
                 $this->mensajes(),
                 $this->atributos()
             );
@@ -213,7 +213,7 @@ class AlumnoInscripcionController extends Controller
         $fijos = $this->datosFijos($alumnoExistente->id ?? null, $tipo);
 
         $reglas = [
-            'celular'     => ['nullable', 'string', 'max:15'],
+            'celular'     => ['nullable', 'regex:/^[0-9 ]{10,15}$/'],
             'nivel_id'    => ['required', 'integer'],
             'hora_inicio' => ['required', 'string'],
         ];
@@ -488,6 +488,7 @@ class AlumnoInscripcionController extends Controller
             'exists'          => 'El valor seleccionado en :attribute no es válido.',
             'image'           => 'El campo :attribute debe ser una imagen.',
             'mimes'           => 'El campo :attribute debe ser de tipo: :values.',
+            'regex'           => 'El campo :attribute debe tener solo números (mínimo 10).',
             'max'             => 'El campo :attribute no debe superar :max.',
             'comprobante.max' => 'El comprobante no debe superar los 4 MB (4096 KB).',
         ];
