@@ -124,6 +124,10 @@ class DocenteController extends Controller
                 $this->fallo('Solo se marca resultado a los alumnos aceptados.');
             }
 
+            if ($this->noIniciado($insc->periodo_id, $insc->subperiodo_id)) {
+                $this->fallo('Este curso todavía no inicia. Aún no se pueden marcar resultados.');
+            }
+
             if ($motivo = $this->concluido($insc->periodo_id, $insc->subperiodo_id)) {
                 $this->fallo($motivo . ' Ya no se pueden cambiar los resultados.');
             }
@@ -164,6 +168,17 @@ class DocenteController extends Controller
 
             return response()->json(['message' => 'Resultado guardado correctamente.']);
         });
+    }
+
+    // true si el curso todavía no empieza (externos: subperiodo, internos: periodo)
+    private function noIniciado(int $periodoId, ?int $subperiodoId): bool
+    {
+        $inicio = $subperiodoId
+            ? DB::table('subperiodos')->where('id', $subperiodoId)->value('fecha_inicio')
+            : DB::table('periodos')->where('id', $periodoId)->value('fecha_inicio');
+
+        // Hora de Baja California Sur, para que no se abra un día antes
+        return $inicio && now('America/Mazatlan')->toDateString() < substr($inicio, 0, 10);
     }
 
     // Texto si el periodo o el subperiodo ya está concluido; null si sigue abierto
