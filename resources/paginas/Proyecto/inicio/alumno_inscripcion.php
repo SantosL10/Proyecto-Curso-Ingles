@@ -35,7 +35,10 @@
         <section class="tarjeta">
             <div class="tarjeta-titulo">
                 <h2>Formulario de inscripciones</h2>
-                <span class="estado activo" id="estadoForm">Activo</span>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <span class="estado activo" id="periodoInfo" hidden></span>
+                    <span class="estado activo" id="estadoForm">Activo</span>
+                </div>
             </div>
 
             <p id="aviso" hidden style="margin: 0 0 16px; padding: 12px 16px; border-radius: 8px; background: rgba(0,0,0,0.05);"></p>
@@ -77,7 +80,7 @@
                     </div>
                     <div class="campo">
                         <label for="horario">Horario</label>
-                        <select class="select" id="horario" name="hora_inicio"></select>
+                        <select class="select" id="horario" name="grupo_id"></select>
                     </div>
 
                     <div class="campo solo-interno">
@@ -196,12 +199,29 @@
         document.querySelectorAll('.solo-externo').forEach(c => c.hidden = esInterno);
     }
 
+    // Periodo y meses del curso junto a "Activo"
+    function mostrarPeriodo() {
+        const d = datos[tipoInicial];
+        const interno = tipoInicial === 'interno';
+        const curso = interno ? d.periodo : d.subperiodo;
+        const el = document.getElementById('periodoInfo');
+
+        el.hidden = !curso;
+        if (!curso) return;
+
+        const mes = f => new Date(f.slice(0, 10) + 'T00:00:00').toLocaleDateString('es-MX', { month: 'long' });
+        const nombre = interno ? d.periodo.nombre : `${d.periodo.nombre} · Externos ${d.subperiodo.numero}`;
+
+        el.textContent = `Periodo ${nombre}: ${mes(curso.fecha_inicio)} - ${mes(curso.fecha_fin)}`;
+    }
+
     // Muestra el tipo que le corresponde por su correo y a qué periodo (o subperiodo) se inscribe
     function mostrarTipo() {
         const d = datos[tipoInicial];
+        mostrarPeriodo();
 
         if (tipoInicial === 'interno') {
-            tipo.value = 'Estudiante interno' + (d.periodo ? ` · ${d.periodo.nombre}` : '');
+            tipo.value = 'Estudiante interno';
         } else {
             tipo.value = 'Estudiante externo' + (d.subperiodo ? ` · ${d.periodo.nombre} · Externos ${d.subperiodo.numero}` : '');
         }
@@ -327,8 +347,8 @@
 
         llenarSelect(document.getElementById('horario'), 'Selecciona el horario',
             d.horarios.map(h => ({
-                valor: h.hora_inicio,
-                texto: `${a12(h.hora_inicio)} - ${a12(h.hora_fin)} (${h.disponibles} lugares)`
+                valor: h.grupo_id,
+                texto: `${a12(h.hora_inicio)} - ${a12(h.hora_fin)} · Salón ${h.salon} (${h.disponibles} lugares)`
             })));
 
         // Después de la primera inscripción, semestre y carrera quedan fijos

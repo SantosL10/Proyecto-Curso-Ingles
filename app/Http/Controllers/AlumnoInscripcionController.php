@@ -56,8 +56,8 @@ class AlumnoInscripcionController extends Controller
             'motivo'               => $motivo,
             'correo_institucional' => $institucional,
             'abierto'              => (bool) $periodo,
-            'periodo'              => $periodo ? ['id' => $periodo->id, 'nombre' => $periodo->nombre] : null,
-            'subperiodo'           => $subperiodo ? ['id' => $subperiodo->id, 'numero' => $subperiodo->numero] : null,
+            'periodo'              => $periodo ? ['id' => $periodo->id, 'nombre' => $periodo->nombre, 'fecha_inicio' => $periodo->fecha_inicio ?? null, 'fecha_fin' => $periodo->fecha_fin ?? null] : null,
+            'subperiodo'           => $subperiodo ? ['id' => $subperiodo->id, 'numero' => $subperiodo->numero, 'fecha_inicio' => $subperiodo->fecha_inicio, 'fecha_fin' => $subperiodo->fecha_fin] : null,
             'bloqueo'              => null,
             'correo'               => $usuario->email,
             'nombre'               => $alumno->nombre ?? $usuario->name,
@@ -128,7 +128,7 @@ class AlumnoInscripcionController extends Controller
 
         $respuesta['nivel'] = $nivel;
 
-        // Horarios de ese nivel que todavía tienen lugar (se suman los salones de la misma hora)
+        // Horarios de ese nivel con lugar: cada salón sale por separado
         if ($nivel && ! $respuesta['inscrito']) {
             $horarios = DB::table('grupos')
                 ->where('periodo_id', $periodo->id)
@@ -142,13 +142,15 @@ class AlumnoInscripcionController extends Controller
 
             $respuesta['horarios'] = $horarios
                 ->select(
+                    'id as grupo_id',
+                    'salon',
                     'hora_inicio',
                     'hora_fin',
-                    DB::raw("SUM(CAST(cupo AS SIGNED) - (SELECT COUNT(*) FROM inscripciones WHERE inscripciones.grupo_id = grupos.id AND inscripciones.estado <> 'rechazada')) as disponibles")
+                    DB::raw("CAST(cupo AS SIGNED) - (SELECT COUNT(*) FROM inscripciones WHERE inscripciones.grupo_id = grupos.id AND inscripciones.estado <> 'rechazada') as disponibles")
                 )
-                ->groupBy('hora_inicio', 'hora_fin')
                 ->havingRaw('disponibles > 0')
                 ->orderBy('hora_inicio')
+                ->orderBy('salon')
                 ->get();
         }
 
@@ -215,7 +217,7 @@ class AlumnoInscripcionController extends Controller
         $reglas = [
             'celular'     => ['nullable', 'regex:/^[0-9 ]{10,15}$/'],
             'nivel_id'    => ['required', 'integer'],
-            'hora_inicio' => ['required', 'string'],
+            'grupo_id'    => ['required', 'integer'],
         ];
 
         // Estos datos solo se capturan en la primera inscripción
@@ -331,41 +333,32 @@ class AlumnoInscripcionController extends Controller
                     $this->fallo('El nivel elegido no corresponde a tu avance.');
                 }
 
-                // 5. Grupo de esa hora con lugar: se llena primero el salón que ya tiene más alumnos
-                $consultaGrupos = DB::table('grupos')
+                // 5. El salón que eligió el alumno, validando que sí le corresponda
+                $consultaGrupo = DB::table('grupos')
+                    ->where('id', $datos['grupo_id'])
                     ->where('periodo_id', $periodo->id)
                     ->where('nivel_id', $nivel->id)
-                    ->where('activo', true)
-                    ->where('hora_inicio', $datos['hora_inicio']);
+                    ->where('activo', true);
 
                 // Los grupos de externos son de un subperiodo
                 if ($subperiodo) {
-                    $consultaGrupos->where('subperiodo_id', $subperiodo->id);
+                    $consultaGrupo->where('subperiodo_id', $subperiodo->id);
                 }
 
-                $grupos = $consultaGrupos
-                    ->orderBy('salon')
-                    ->lockForUpdate()
-                    ->get();
-
-                $elegido = null;
-                $mayor = -1;
-
-                foreach ($grupos as $g) {
-                    $inscritos = DB::table('inscripciones')
-                        ->where('grupo_id', $g->id)
-                        ->where('estado', '<>', 'rechazada')
-                        ->lockForUpdate() 
-                        ->count();
-
-                    if ($inscritos < $g->cupo && $inscritos > $mayor) {
-                        $elegido = $g;
-                        $mayor = $inscritos;
-                    }
-                }
+                $elegido = $consultaGrupo->lockForUpdate()->first();
 
                 if (! $elegido) {
-                    $this->fallo('Ese horario ya se llenó. Elige otro, por favor.');
+                    $this->fallo('Ese horario no está disponible.');
+                }
+
+                $inscritos = DB::table('inscripciones')
+                    ->where('grupo_id', $elegido->id)
+                    ->where('estado', '<>', 'rechazada')
+                    ->lockForUpdate()
+                    ->count();
+
+                if ($inscritos >= $elegido->cupo) {
+                    $this->fallo('Ese salón ya se llenó. Elige otro, por favor.');
                 }
 
                 // 6. Crear la inscripción: el interno queda aceptado y el externo pendiente de revisión de pago
@@ -448,7 +441,7 @@ class AlumnoInscripcionController extends Controller
             ->where('subperiodos.insc_fin', '>=', $hoy)
             ->orderByDesc('periodos.fecha_inicio')
             ->orderByDesc('subperiodos.numero')
-            ->first(['subperiodos.id', 'subperiodos.numero', 'subperiodos.periodo_id', 'periodos.nombre']);
+            ->first(['subperiodos.id', 'subperiodos.numero', 'subperiodos.periodo_id', 'subperiodos.fecha_inicio', 'subperiodos.fecha_fin', 'periodos.nombre']);
 
         if (! $subperiodo) {
             return [null, null];
@@ -501,7 +494,7 @@ class AlumnoInscripcionController extends Controller
             'nombre'          => 'el nombre completo',
             'celular'         => 'el celular',
             'nivel_id'        => 'el nivel',
-            'hora_inicio'     => 'el horario',
+            'grupo_id'        => 'el horario',
             'numero_control'  => 'el número de control',
             'semestre'        => 'el semestre',
             'carrera_id'      => 'la carrera',
