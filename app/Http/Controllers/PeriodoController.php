@@ -57,6 +57,9 @@ class PeriodoController extends Controller
         $datos = $request->validate($this->reglas(), $this->mensajesPeriodo(), $this->atributosPeriodo());
 
         return DB::transaction(function () use ($datos) {
+            $this->exigirSinPeriodoAbierto();
+            $this->exigirSinCruce($datos);
+
             $id = DB::table('periodos')->insertGetId([
                 'nombre'       => $datos['nombre'],
                 'fecha_inicio' => $datos['fecha_inicio'],
@@ -95,6 +98,8 @@ class PeriodoController extends Controller
             if ($actual->concluido_at) {
                 $this->fallo('El periodo está concluido. Reábrelo para editarlo.');
             }
+
+            $this->exigirSinCruce($datos, $periodo);
 
             DB::table('periodos')->where('id', $periodo)->update([
                 'nombre'       => $datos['nombre'],
@@ -221,6 +226,8 @@ class PeriodoController extends Controller
             $this->fallo('Este periodo no está concluido.');
         }
 
+        $this->exigirSinPeriodoAbierto();
+
         DB::table('periodos')->where('id', $periodo)->update(['concluido_at' => null]);
 
         return response()->json(['message' => 'Periodo reabierto correctamente.']);
@@ -273,6 +280,30 @@ class PeriodoController extends Controller
     }
 
     // ---------- Apoyos ----------
+
+    // Solo puede haber un periodo sin concluir
+    private function exigirSinPeriodoAbierto(): void
+    {
+        $abierto = DB::table('periodos')->whereNull('concluido_at')->first();
+
+        if ($abierto) {
+            $this->fallo("Primero debes concluir el periodo {$abierto->nombre}.");
+        }
+    }
+
+    // No permite que las fechas de dos periodos se encimen
+    private function exigirSinCruce(array $datos, ?int $ignorar = null): void
+    {
+        $otro = DB::table('periodos')
+            ->when($ignorar, fn ($q) => $q->where('id', '<>', $ignorar))
+            ->where('fecha_inicio', '<=', $datos['fecha_fin'])
+            ->where('fecha_fin', '>=', $datos['fecha_inicio'])
+            ->first();
+
+        if ($otro) {
+            $this->fallo("Las fechas se cruzan con el periodo {$otro->nombre}.");
+        }
+    }
 
     // Falla si quedan solicitudes sin atender o alumnos aceptados sin resultado
     private function exigirResultados(Builder $inscripciones): void

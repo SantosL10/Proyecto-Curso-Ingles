@@ -98,7 +98,6 @@
                     <option value="">Selecciona el acceso</option>
                     <option value="consulta">Consulta</option>
                     <option value="docente">Docente</option>
-                    <option value="alumno">Alumno</option>
                 </select>
             </div>
         </div>

@@ -355,6 +355,7 @@ class AlumnoInscripcionController extends Controller
                     $inscritos = DB::table('inscripciones')
                         ->where('grupo_id', $g->id)
                         ->where('estado', '<>', 'rechazada')
+                        ->lockForUpdate() 
                         ->count();
 
                     if ($inscritos < $g->cupo && $inscritos > $mayor) {

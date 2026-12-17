@@ -145,8 +145,7 @@
     let esConsulta = false;
     const timersBanner = new WeakMap();
 
-    const estados = { proximo: 'Próximo', actual: 'Actual', concluido: 'Concluido' };
-    const textoInscripcion = { sin_configurar: 'Sin configurar', programada: 'Programada', abierta: 'Abierta', cerrada: 'Cerrada' };
+    const estados = { proximo: 'Activo', actual: 'Activo', concluido: 'Concluido' };
 
     const campoNombre = document.getElementById('nombre');
     const campoInicio = document.getElementById('fechaInicio');
@@ -264,18 +263,9 @@
         return td;
     }
 
+    // Solo dos opciones: Activo o Concluido
     function textoEstado(item) {
-        const caja = document.createElement('span');
-        caja.textContent = estados[item.estado];
-
-        if (item.por_concluir) {
-            const aviso = document.createElement('span');
-            aviso.className = 'por-concluir';
-            aviso.textContent = 'Por concluir';
-            caja.appendChild(aviso);
-        }
-
-        return caja;
+        return estados[item.estado];
     }
 
     function botonAccion(icono, titulo, alHacerClic, apagado) {
@@ -355,7 +345,7 @@
             celda(s.nombre),
             celda(formatoFecha(s.fecha_inicio)),
             celda(formatoFecha(s.fecha_fin)),
-            celda(textoInscripcion[s.inscripcion]),
+            celda(s.inscripcion === 'sin_configurar' ? 'Sin configurar' : 'Configurada'),
             celda(textoEstado(s))
         );
 
