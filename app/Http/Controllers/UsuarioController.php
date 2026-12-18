@@ -26,7 +26,7 @@ class UsuarioController extends Controller
         $datos = $request->validate([
             'name'     => 'required|string|max:150',
             'email'    => 'required|email|max:150|unique:users,email',
-            'rol'      => 'required|in:consulta,docente',
+            'rol'      => 'required|in:consulta,docente,alumno',
         ], $this->mensajes(), $this->atributos());
 
         // El acceso debe corresponder al tipo de correo institucional

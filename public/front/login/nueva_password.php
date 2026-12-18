@@ -17,7 +17,7 @@
         <span class="burbuja b1"></span><span class="burbuja b2"></span><span class="burbuja b3"></span>
         <span class="burbuja b4"></span><span class="burbuja b5"></span>
         <div class="frase">
-            <h2>NUEVA<br>CONTRASEÑA</h2>
+            <h2>CREA TU<br>CONTRASEÑA</h2>
         </div>
     </section>
 
@@ -27,7 +27,7 @@
                 <img src="/front/img/logo_its.png" alt="Logo ITSCC">
                 <div>
                     <h1>CLE APP</h1>
-                    <small>Crea tu nueva contraseña</small>
+                    <small>Crea tu contraseña</small>
                 </div>
             </div>
 
@@ -38,7 +38,7 @@
 
             <form id="formNuevaPass" novalidate>
                 <div class="campo">
-                    <label for="password">Nueva contraseña</label>
+                    <label for="password">Contraseña</label>
                     <div class="input-icono">
                         <input class="input" type="password" id="password" placeholder="Mínimo 8 caracteres">
                         <button type="button" class="icono toggle-pass" data-target="password" aria-label="Mostrar u ocultar contraseña" style="background:none;border:0;cursor:pointer;padding:0;">

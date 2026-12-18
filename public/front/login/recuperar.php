@@ -17,7 +17,7 @@
         <span class="burbuja b1"></span><span class="burbuja b2"></span><span class="burbuja b3"></span>
         <span class="burbuja b4"></span><span class="burbuja b5"></span>
         <div class="frase">
-            <h2>RECUPERAR<br>ACCESO</h2>
+            <h2>ESTABLECER<br>ACCESO</h2>
         </div>
     </section>
 

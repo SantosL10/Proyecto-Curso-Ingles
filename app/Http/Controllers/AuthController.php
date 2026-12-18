@@ -324,7 +324,7 @@ class AuthController extends Controller
 
         if (! $usuario) {
             return response()->json([
-                'mensaje' => 'No encontramos ninguna cuenta registrada con ese correo.',
+                'mensaje' => 'No encontramos ninguna cuenta registrada con ese correo. Contacta al administrador.',
             ], 422);
         }
 
