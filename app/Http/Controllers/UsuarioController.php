@@ -99,9 +99,26 @@ class UsuarioController extends Controller
     {
         $email = strtolower($email);
         $dominio = strtolower(config('cle.dominio_institucional'));
+        $esInstitucional = str_ends_with($email, '@' . $dominio);
 
-        // Correo personal: sin restricción
-        if (! str_ends_with($email, '@' . $dominio)) {
+        // Docente y consulta deben usar su correo institucional con formato nombre.ab
+        // (ab = iniciales de sus apellidos)
+        if (in_array($rol, ['docente', 'consulta'], true)) {
+            $nombreAcceso = $rol === 'docente' ? 'docente' : 'usuario de consulta';
+
+            if (! $esInstitucional) {
+                return "Un {$nombreAcceso} debe usar su correo institucional (@{$dominio}).";
+            }
+
+            if (preg_match('/^[a-z]+\.[a-z]{2}@/', $email) !== 1) {
+                return "El correo de un {$nombreAcceso} debe tener el formato de docente.";
+            }
+
+            return null;
+        }
+
+        // Correo personal: solo el alumno (externo) puede usarlo
+        if (! $esInstitucional) {
             return null;
         }
 
